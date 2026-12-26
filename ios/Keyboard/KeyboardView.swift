@@ -38,6 +38,7 @@ struct KeyboardView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!model.hasFullAccess)
+            .accessibilityIdentifier("keyboard-talk")
             Text(note).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
     }
@@ -56,7 +57,7 @@ struct KeyboardView: View {
             .frame(maxHeight: .infinity)
             HStack(spacing: 10) {
                 Button("Don't type it") { model.cancel() }.buttonStyle(.bordered)
-                Button { model.finish() } label: { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+                Button { model.finish() } label: { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).accessibilityIdentifier("keyboard-done")
             }
             .controlSize(.large)
         }

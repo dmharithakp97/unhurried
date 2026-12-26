@@ -85,3 +85,24 @@ targets:
       path: Generated/Keyboard.entitlements
       properties:
         com.apple.security.application-groups: [group.com.unhurried.shared]
+  # Uses the app in the simulator the way a person would.
+  UnhurriedUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+        excludes: ["*.mjs"]
+    dependencies:
+      - target: Unhurried
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.unhurried.phone.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Unhurried:
+    build:
+      targets:
+        Unhurried: all
+    test:
+      config: Release
+      targets: [UnhurriedUITests]

@@ -81,6 +81,8 @@ jobs:
         working-directory: ios
         run: |
           APP=build/Build/Products/Release-iphoneos/Unhurried.app
+          # Empty shells that Xcode adds for the engine, which is already inside the app.
+          rm -rf "$APP/Frameworks"
           # Signed with nobody's name, only so that the installer on the PC can see what the app is allowed to do.
           codesign -f -s - --entitlements Generated/Keyboard.entitlements "$APP/PlugIns/UnhurriedKeyboard.appex"
           codesign -f -s - --entitlements Generated/App.entitlements "$APP"

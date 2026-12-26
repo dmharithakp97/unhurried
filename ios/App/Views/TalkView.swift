@@ -16,6 +16,7 @@ struct TalkView: View {
             .buttonStyle(.plain)
             .disabled(center.phase == .writing || center.phase == .opening)
             .accessibilityLabel(isListening ? "Done" : "Talk")
+            .accessibilityIdentifier("mark")
             .sensoryFeedback(.impact, trigger: isListening)
             Text(title)
                 .font(.system(.title, design: .serif))
@@ -83,6 +84,7 @@ private struct LatestView: View {
                 Text(entry.text)
                     .font(.system(.title3, design: .serif))
                     .textSelection(.enabled)
+                    .accessibilityIdentifier("latest")
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if center.settings.showMarks, let said = entry.said, said.hasMarks { MarkedText(said: said).padding(.top, 6) }
             }

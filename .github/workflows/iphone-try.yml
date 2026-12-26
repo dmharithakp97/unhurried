@@ -1,0 +1,65 @@
+name: iPhone, tried out
+
+# Uses the app in the iOS Simulator the way a person would, and pushes notes and pictures to report-try. It takes more than
+# ten Mac minutes, so it only runs when somebody pushes to iphone-try.
+on:
+  push:
+    branches: [iphone-try]
+
+concurrency:
+  group: iphone-try
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  try:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: ~/packages
+          key: packages-sherpa-2.0.4
+      - name: Prepare
+        run: |
+          mkdir report
+          npx --yes esbuild@0.25.10 src/phone.js --bundle --format=iife --global-name=Unhurried --outfile=ios/App/Resources/core.js
+          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
+          (cd ios && xcodegen generate)
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17 Pro Max")][-1].udid')
+          echo "phone=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone"
+          node ios/UITests/recordings.mjs report
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodebuild build-for-testing -project Unhurried.xcodeproj -scheme Unhurried -configuration Release -destination "id=$phone" ONLY_ACTIVE_ARCH=YES \
+            -clonedSourcePackagesDirPath ~/packages -derivedDataPath build > full.log 2>&1 || failed=1
+          grep -E "error: |BUILD (SUCCEEDED|FAILED)|Undefined symbol|^ld: " full.log | sed "s|$PWD/||g" | cut -c1-500 | sort -u | head -60 > ../report/build.log
+          test -z "$failed"
+      - name: Try
+        working-directory: ios
+        env:
+          TEST_RUNNER_REPORT: ${{ github.workspace }}/report
+        run: |
+          xcrun simctl bootstatus "$phone" -b > /dev/null
+          xcrun simctl install "$phone" build/Build/Products/Release-iphonesimulator/Unhurried.app
+          xcrun simctl privacy "$phone" grant microphone com.unhurried.phone
+          xcodebuild test-without-building -project Unhurried.xcodeproj -scheme Unhurried -configuration Release -destination "id=$phone" -derivedDataPath build > test.log 2>&1 || true
+          grep -E "Test Case .*(passed|failed)|error: |Executed|Restarting|crashed" test.log | sed "s|$PWD/||g" | cut -c1-600 > ../report/test.log || tail -40 test.log > ../report/test.log
+          xcrun simctl spawn "$phone" log show --last 20m --style compact --predicate 'process BEGINSWITH "Unhurried" AND messageType >= 16' 2>/dev/null | cut -c1-300 | tail -120 > ../report/errors.log
+      - name: Report
+        if: always()
+        run: |
+          cd report
+          cp ~/Library/Logs/DiagnosticReports/Unhurried*.ips . 2>/dev/null || true
+          for picture in *.png; do sips -Z 1100 -s format jpeg "$picture" --out "${picture%.png}.jpg" > /dev/null 2>&1; done || true
+          rm -f *.png *.pcm *.wav *.flac
+          mv notes.txt notes.log 2>/dev/null || true
+          git init -q -b report-try && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q --allow-empty -m "${{ job.status }} $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" report-try

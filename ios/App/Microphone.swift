@@ -8,6 +8,10 @@ final class Microphone: @unchecked Sendable {
     private var engine: AVAudioEngine?
     private var converter: AVAudioConverter?
     private var watching: NSObjectProtocol?
+    private(set) var isOpen = false
+#if targetEnvironment(simulator)
+    private var playing: Task<Void, Never>?
+#endif
 
     /// `lost` is for when the microphone goes away and no other takes its place.
     init(heard: @escaping @Sendable ([Float]) -> Void, lost: @escaping @Sendable () -> Void) {
@@ -15,12 +19,10 @@ final class Microphone: @unchecked Sendable {
         self.lost = lost
     }
 
-    var isOpen: Bool { engine != nil }
-
     static func askPermission() async -> Bool { await AVAudioApplication.requestRecordPermission() }
 
     func open() throws {
-        guard engine == nil else { return }
+        guard !isOpen else { return }
         let session = AVAudioSession.sharedInstance()
         // Music keeps playing, and a headset's microphone is used if there is one.
         try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .allowBluetoothHFP, .defaultToSpeaker])
@@ -35,9 +37,20 @@ final class Microphone: @unchecked Sendable {
         engine?.stop()
         engine = nil
         converter = nil
+        isOpen = false
+#if targetEnvironment(simulator)
+        playing?.cancel()
+#endif
     }
 
     private func listen() throws {
+#if targetEnvironment(simulator)
+        if let recording = Recording.forApp {
+            playing = Recording.play(recording) { [heard] in heard(KeyboardSound.numbers(in: $0)) }
+            isOpen = true
+            return
+        }
+#endif
         // A new engine every time, because an old one expects the sound of a headset that may be gone.
         let engine = AVAudioEngine()
         let native = engine.inputNode.outputFormat(forBus: 0)
@@ -46,6 +59,7 @@ final class Microphone: @unchecked Sendable {
         engine.prepare()
         try engine.start()
         self.engine = engine
+        isOpen = true
         watching = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
             DispatchQueue.main.async { self?.change() }
         }

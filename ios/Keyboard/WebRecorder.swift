@@ -18,6 +18,9 @@ final class WebRecorder: NSObject, WKUIDelegate, WKNavigationDelegate {
     private var heardSomething = false
     private var beats: Task<Void, Never>?
     private var waiting: Task<Void, Never>?
+#if targetEnvironment(simulator)
+    private var playing: Task<Void, Never>?
+#endif
 
     /// WebKit only records for a web view that is on the screen.
     func attach(to view: UIView) {
@@ -48,6 +51,12 @@ final class WebRecorder: NSObject, WKUIDelegate, WKNavigationDelegate {
         guard !isRecording else { return }
         isRecording = true
         heardSomething = false
+#if targetEnvironment(simulator)
+        if let recording = Recording.forKeyboard {
+            playing = Recording.play(recording) { data in Task { @MainActor [weak self] in self?.heard(data, 0.1) } }
+            return
+        }
+#endif
         if isReady { begin() }
         waiting = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.patience))
@@ -77,6 +86,9 @@ final class WebRecorder: NSObject, WKUIDelegate, WKNavigationDelegate {
         isRecording = false
         beats?.cancel()
         waiting?.cancel()
+#if targetEnvironment(simulator)
+        playing?.cancel()
+#endif
     }
 
     private func run(_ script: String) { web?.evaluateJavaScript(script + "; 0", completionHandler: nil) }

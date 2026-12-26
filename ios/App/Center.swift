@@ -59,6 +59,9 @@ final class Center {
     private var lastUsed = Date()
 
     init() {
+#if targetEnvironment(simulator)
+        Recording.handOver()
+#endif
         microphone = Microphone(
             heard: { samples in Task { @MainActor [weak self] in self?.heard(samples) } },
             lost: { Task { @MainActor [weak self] in await self?.finish() } }

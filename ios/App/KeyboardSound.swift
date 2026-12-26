@@ -11,10 +11,11 @@ final class KeyboardSound {
     }
 
     /// The sound since the last time, from -1 to 1.
-    func next() -> [Float] {
-        guard let data = try? file.readToEnd() else { return [] }
-        var numbers = [Int16](repeating: 0, count: data.count / 2)
-        _ = numbers.withUnsafeMutableBytes { data.copyBytes(to: $0) }
+    func next() -> [Float] { (try? file.readToEnd()).map(Self.numbers) ?? [] }
+
+    static func numbers(in sound: Data) -> [Float] {
+        var numbers = [Int16](repeating: 0, count: sound.count / 2)
+        _ = numbers.withUnsafeMutableBytes { sound.copyBytes(to: $0) }
         return numbers.map { Float($0) / 32768 }
     }
 
