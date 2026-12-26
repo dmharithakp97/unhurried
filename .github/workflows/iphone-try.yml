@@ -6,10 +6,6 @@ on:
   push:
     branches: [iphone-try]
 
-concurrency:
-  group: iphone-try
-  cancel-in-progress: true
-
 permissions:
   contents: write
 
