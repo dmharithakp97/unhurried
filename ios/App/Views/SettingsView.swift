@@ -71,7 +71,7 @@ struct KeyboardHelp: View {
                 Button("Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
             }
             Section("Try it here") {
-                TextField("Hold the globe key, and choose Unhurried", text: $tried, axis: .vertical)
+                TextField("Tap here and choose Unhurried", text: $tried, axis: .vertical)
                     .font(.system(.title3, design: .serif))
                     .padding(.vertical, 4)
                     .accessibilityIdentifier("try")
