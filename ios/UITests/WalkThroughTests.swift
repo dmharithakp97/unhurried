@@ -21,7 +21,7 @@ final class WalkThroughTests: XCTestCase {
             sleep(5)
             picture("02-downloading")
             let from = Date()
-            XCTAssertTrue(app.buttons["app-talk"].waitForExistence(timeout: 900), "the models didn't arrive")
+            XCTAssertTrue(app.buttons["app-talk"].waitForExistence(timeout: 300), "the models didn't arrive")
             note("the models arrived \(since(from)) after the fifth second")
         }
         picture("03-talk")
