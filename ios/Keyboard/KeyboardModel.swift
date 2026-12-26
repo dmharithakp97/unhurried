@@ -90,6 +90,18 @@ final class KeyboardModel {
                 }
             },
         ]
+#if targetEnvironment(simulator)
+        watching.append(Task { [weak self] in
+            while !Task.isCancelled {
+                switch Recording.press() {
+                case "talk": self?.talk()
+                case "done": self?.finish()
+                default: break
+                }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        })
+#endif
     }
 
     func disappear() {

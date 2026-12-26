@@ -1,9 +1,20 @@
 #if targetEnvironment(simulator)
 import Foundation
 
-/// The simulator hears nobody, so the walk-through hands it recordings. They come as slowly as a voice would, and are
-/// followed by silence. None of this is in the app that goes on a phone.
+/// The simulator hears nobody and has no fingers, so the tests hand it recordings and press its buttons. Recordings come as
+/// slowly as a voice would, and are followed by silence. None of this is in the app that goes on a phone.
 enum Recording {
+    /// Opens the page with the field to try the keyboard in.
+    static let showsKeyboard = ProcessInfo.processInfo.environment["SHOW"] == "keyboard"
+
+    /// The button that the tests want pressed on the keyboard, once.
+    static func press() -> String? {
+        guard let url = Channel.shared.sound?.deletingLastPathComponent().appending(path: "press"),
+              let name = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        try? FileManager.default.removeItem(at: url)
+        return name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static let forApp = ProcessInfo.processInfo.environment["SOUND"].map { URL(fileURLWithPath: $0) }
 
     /// The keyboard can't see what the walk-through tells the app, so its recording goes through the shared folder.

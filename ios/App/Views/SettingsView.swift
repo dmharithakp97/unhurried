@@ -59,6 +59,7 @@ struct KeyboardHelp: View {
     @State private var isAdded = false
     @State private var isWorking = false
     @State private var tried = ""
+    @FocusState private var isTrying: Bool
 
     var body: some View {
         List {
@@ -74,10 +75,18 @@ struct KeyboardHelp: View {
                     .font(.system(.title3, design: .serif))
                     .padding(.vertical, 4)
                     .accessibilityIdentifier("try")
+                    .focused($isTrying)
             }
         }
         .navigationTitle("Keyboard")
         .navigationBarTitleDisplayMode(.inline)
+#if targetEnvironment(simulator)
+        .task {
+            guard Recording.showsKeyboard else { return }
+            try? await Task.sleep(for: .seconds(1))
+            isTrying = true
+        }
+#endif
         .task {
             while !Task.isCancelled {
                 isAdded = Self.isSwitchedOn

@@ -40,6 +40,9 @@ struct TalkView: View {
         .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.15), value: center.phase)
         .sensoryFeedback(.success, trigger: center.latest?.id)
         .sheet(isPresented: $isShowingKeyboardHelp) { NavigationStack { KeyboardHelp() } }
+#if targetEnvironment(simulator)
+        .onAppear { isShowingKeyboardHelp = Recording.showsKeyboard }
+#endif
     }
 
     private var mood: FermataMark.Mood {

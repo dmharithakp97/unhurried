@@ -91,7 +91,7 @@ targets:
     platform: iOS
     sources:
       - path: UITests
-        excludes: ["*.mjs"]
+        excludes: ["*.mjs", "*.sh"]
     dependencies:
       - target: Unhurried
     settings:
