@@ -1,0 +1,42 @@
+name: iPhone
+
+on:
+  push:
+    branches: [iphone]
+    paths: ["ios/**", "src/**", ".github/workflows/iphone.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  # A Mac minute costs ten Linux minutes, so whatever can be checked without one is checked here first.
+  logic:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        id: words
+        with:
+          path: lm.bin
+          key: sinhala-words-1
+      - if: steps.words.outputs.cache-hit != 'true'
+        run: apt-get -qq update && apt-get -qq install -y curl > /dev/null && curl -sSfL -o lm.bin https://huggingface.co/shanaka95/sinhala-stt/resolve/main/lm.bin
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          SINHALA_WORDS="$PWD/lm.bin" swift test --package-path ios 2>&1 | tee logic.log
+      - name: Report
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/report" && tail -c 60000 logic.log > "$RUNNER_TEMP/report/logic.log" || true
+          cd "$RUNNER_TEMP/report" && git init -q -b report-logic && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q --allow-empty -m "${{ job.status }} $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" report-logic
