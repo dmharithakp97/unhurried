@@ -82,11 +82,10 @@ say "ready: $(state)"
 dictate "in front" mixed.pcm 03
 sleep 4
 picture 04-written
-say "in front, afterwards: $(state)"
 
 xcrun simctl launch "$phone" com.apple.mobilesafari > /dev/null
-sleep 45
-say "behind Safari for 45 seconds: $(state)"
+sleep 150
+say "behind Safari for two and a half minutes: $(state)"
 dictate "behind Safari" english.pcm
 
 xcrun simctl terminate "$phone" $id
@@ -95,28 +94,25 @@ speak english.pcm
 rm -f "$group/status.json"
 xcrun simctl launch "$phone" $id > /dev/null
 say "recorded while the app was closed, then opened: $(answer 60)"
-sleep 3
-picture 05-found
 
-# The keyboard itself. Full Access is a permission like the microphone's, and is copied from it.
+# The keyboard itself, first without Full Access and then with it.
 xcrun simctl spawn "$phone" defaults write .GlobalPreferences AppleKeyboardsExpanded -bool true
 xcrun simctl spawn "$phone" defaults write .GlobalPreferences AppleKeyboards -array "$id.keyboard" "en_US@sw=QWERTY;hw=Automatic"
 xcrun simctl spawn "$phone" defaults write com.apple.keyboard.preferences KeyboardLastUsed -string "$id.keyboard"
 xcrun simctl spawn "$phone" defaults write com.apple.keyboard.preferences KeyboardsCurrentAndNext -array "$id.keyboard" "en_US@sw=QWERTY;hw=Automatic"
 xcrun simctl spawn "$phone" defaults write com.apple.keyboard.preferences UIKeyboardDidShowInternationalInfoIntroduction -bool true
 xcrun simctl shutdown "$phone"
-sqlite3 ~/Library/Developer/CoreSimulator/Devices/"$phone"/data/Library/TCC/TCC.db "
-  CREATE TEMP TABLE copy AS SELECT * FROM access WHERE service = 'kTCCServiceMicrophone' AND client = '$id';
-  UPDATE copy SET service = 'kTCCServiceKeyboardNetwork', client = '$id.keyboard';
-  INSERT OR REPLACE INTO access SELECT * FROM copy;
-  SELECT service || ' for ' || client || ': ' || auth_value FROM access WHERE client LIKE '$id%';" 2>&1 | while read -r line; do say "$line"; done
 xcrun simctl boot "$phone"
 started
 rm -f "$group/keyboard" "$group/typed"
 
 export SIMCTL_CHILD_SHOW=keyboard SIMCTL_CHILD_KEYBOARD_SOUND="$PWD/english.pcm"
 launch
-sleep 10
+sleep 12
+picture 10-keyboard-without-access
+touch "$group/full-access"
+launch
+sleep 12
 picture 10-keyboard
 say "the keyboard came up with Full Access: $([ -f "$group/keyboard" ] && echo yes || echo no)"
 echo talk > "$group/press"

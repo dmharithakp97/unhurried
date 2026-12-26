@@ -7,9 +7,14 @@ enum Recording {
     /// Opens the page with the field to try the keyboard in.
     static let showsKeyboard = ProcessInfo.processInfo.environment["SHOW"] == "keyboard"
 
+    private static func file(_ name: String) -> URL? { Channel.shared.sound?.deletingLastPathComponent().appending(path: name) }
+
+    /// Full Access can only be allowed by hand in the simulator's Settings.
+    static var allowsFullAccess: Bool { file("full-access").map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+
     /// The button that the tests want pressed on the keyboard, once.
     static func press() -> String? {
-        guard let url = Channel.shared.sound?.deletingLastPathComponent().appending(path: "press"),
+        guard let url = file("press"),
               let name = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         try? FileManager.default.removeItem(at: url)
         return name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -19,12 +24,12 @@ enum Recording {
 
     /// The keyboard can't see what the walk-through tells the app, so its recording goes through the shared folder.
     static var forKeyboard: URL? {
-        guard let url = Channel.shared.sound?.deletingLastPathComponent().appending(path: "recording.pcm") else { return nil }
+        guard let url = file("recording.pcm") else { return nil }
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     static func handOver() {
-        guard let url = Channel.shared.sound?.deletingLastPathComponent().appending(path: "recording.pcm") else { return }
+        guard let url = file("recording.pcm") else { return }
         try? FileManager.default.removeItem(at: url)
         if let given = ProcessInfo.processInfo.environment["KEYBOARD_SOUND"] { try? FileManager.default.copyItem(atPath: given, toPath: url.path) }
     }

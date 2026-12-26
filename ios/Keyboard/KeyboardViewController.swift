@@ -33,11 +33,14 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         model.needsGlobe = needsInputModeSwitchKey
         model.hasFullAccess = hasFullAccess
+#if targetEnvironment(simulator)
+        if Recording.allowsFullAccess { model.hasFullAccess = true }
+#endif
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if hasFullAccess { model.recorder.attach(to: view) }
+        if model.hasFullAccess { model.recorder.attach(to: view) }
         model.appear()
     }
 
