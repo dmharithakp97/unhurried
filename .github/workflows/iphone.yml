@@ -43,8 +43,7 @@ jobs:
 
   app:
     needs: logic
-    # Macs with an Intel processor have the shorter queue, and build for the phone just as well.
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
@@ -55,8 +54,9 @@ jobs:
       - name: Prepare
         run: |
           npx --yes esbuild@0.25.10 src/phone.js --bundle --format=iife --global-name=Unhurried --outfile=ios/App/Resources/core.js
-          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
-          cd ios && xcodegen generate
+          curl -sSfL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          cd ios && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: Build
         working-directory: ios
         run: |

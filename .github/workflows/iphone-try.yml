@@ -23,8 +23,9 @@ jobs:
         run: |
           mkdir report
           npx --yes esbuild@0.25.10 src/phone.js --bundle --format=iife --global-name=Unhurried --outfile=ios/App/Resources/core.js
-          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
-          (cd ios && xcodegen generate)
+          curl -sSfL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          (cd ios && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate)
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17 Pro Max")][-1].udid')
           echo "phone=$phone" >> "$GITHUB_ENV"
