@@ -4,3 +4,6 @@ dist/
 *.log
 # Made from src/phone.js when the iPhone app is built
 ios/App/Resources/core.js
+ios/Generated/
+ios/Unhurried.xcodeproj/
+ios/build/

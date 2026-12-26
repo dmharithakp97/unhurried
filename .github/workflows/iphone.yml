@@ -40,3 +40,44 @@ jobs:
           cd "$RUNNER_TEMP/report" && git init -q -b report-logic && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q --allow-empty -m "${{ job.status }} $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" report-logic
+
+  app:
+    needs: logic
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: ~/packages
+          key: packages-sherpa-2.0.4
+      - name: Prepare
+        run: |
+          npx --yes esbuild@0.25.10 src/phone.js --bundle --format=iife --global-name=Unhurried --outfile=ios/App/Resources/core.js
+          which xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
+          cd ios && xcodegen generate
+      - name: Build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -project Unhurried.xcodeproj -scheme Unhurried -configuration Release -destination 'generic/platform=iOS' \
+            -clonedSourcePackagesDirPath ~/packages -derivedDataPath build CODE_SIGNING_ALLOWED=NO > full.log 2>&1 || failed=1
+          { xcodebuild -version | tr '\n' ' '; echo; grep -E -A4 "error:|BUILD (SUCCEEDED|FAILED)|Undefined symbol|ld: " full.log | sort -u | head -150; echo "-----"; tail -30 full.log; } > app.log
+          test -z "$failed"
+      - name: Package
+        working-directory: ios
+        run: |
+          APP=build/Build/Products/Release-iphoneos/Unhurried.app
+          # Signed with nobody's name, only so that the installer on the PC can see what the app is allowed to do.
+          codesign -f -s - --entitlements Generated/Keyboard.entitlements "$APP/PlugIns/UnhurriedKeyboard.appex"
+          codesign -f -s - --entitlements Generated/App.entitlements "$APP"
+          mkdir Payload && cp -R "$APP" Payload && zip -qry Unhurried.ipa Payload
+          { ls -la Unhurried.ipa; du -sh "$APP" "$APP"/* | sort -h | tail -8; codesign -d --entitlements - "$APP" 2>/dev/null; } >> app.log
+      - name: Report
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/report" && cp ios/app.log ios/Unhurried.ipa "$RUNNER_TEMP/report/" 2>/dev/null || true
+          cd "$RUNNER_TEMP/report" && git init -q -b report-app && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q --allow-empty -m "${{ job.status }} $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" report-app

@@ -1,0 +1,84 @@
+# The Xcode project is made from this file: xcodegen generate
+name: Unhurried
+options:
+  bundleIdPrefix: com.unhurried
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  sherpa-onnx:
+    url: https://github.com/k2-fsa/sherpa-onnx
+    exactVersion: 2.0.4
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  Unhurried:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - Assets.xcassets
+    dependencies:
+      - target: UnhurriedKeyboard
+      - package: sherpa-onnx
+        product: sherpa-onnx
+      - sdk: JavaScriptCore.framework
+      - sdk: libc++.tbd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.unhurried.phone
+        SWIFT_OBJC_BRIDGING_HEADER: App/Unhurried-Bridging-Header.h
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: Pencil
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Unhurried
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMicrophoneUsageDescription: Unhurried writes down what you say. The sound stays on this iPhone and is never kept.
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.unhurried.phone
+            CFBundleURLSchemes: [unhurried]
+    entitlements:
+      path: Generated/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.unhurried.shared]
+  UnhurriedKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Shared
+      - Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.unhurried.phone.keyboard
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Generated/Keyboard-Info.plist
+      properties:
+        CFBundleDisplayName: Unhurried
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true
+    entitlements:
+      path: Generated/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.unhurried.shared]
