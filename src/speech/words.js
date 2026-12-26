@@ -1,6 +1,9 @@
 const list = (s) => new Set(s.trim().split(/\s+/));
 
-export const FILLERS = list("um umm ummm uhm uh uhh uhhh er erm mm mmm");
+export const FILLERS = list("um umm ummm uhm uh uhh uhhh er erm mm mmm අ ම් ම්ම්");
+
+// Sinhala doubles words to change their meaning ("ටික ටික", little by little), so a pair only counts as a repeat for these.
+export const SINHALA_SAID_ONCE = list("මම මං මට මගේ අපි අපේ අපිට ඔයා ඔයාට එයා එයාට ඒක මේක ඒ මේ");
 
 // Said twice on purpose often enough that removing one would change the meaning.
 export const DOUBLED_ON_PURPOSE = list("very really no yes yeah bye ha blah knock many much long far");

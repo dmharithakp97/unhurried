@@ -1,6 +1,6 @@
 import { firstSound, moments } from "./marks.js";
 
-const bare = (word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+const bare = (word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, "");
 
 /** Counts words whatever their capitals, and names each the way it is written inside a sentence. */
 const most = (items) => {

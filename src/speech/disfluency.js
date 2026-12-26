@@ -1,9 +1,12 @@
 import {
   CLAUSE_EDGES, DOUBLED_ON_PURPOSE, FILLERS, HYPHENATED_ON_PURPOSE, NEVER_LAST, NUMBERS,
-  PHRASES_DOUBLED_ON_PURPOSE, PREFIXES, SHORT_WORDS, SUBORDINATORS, TITLES,
+  PHRASES_DOUBLED_ON_PURPOSE, PREFIXES, SHORT_WORDS, SINHALA_SAID_ONCE,
+  SUBORDINATORS, TITLES,
 } from "./words.js";
 
-const PARTS = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u;
+// Sinhala vowel signs are marks, not letters, and belong to the word.
+const PARTS = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{M}\p{N}]*)$/u;
+const SINHALA = /\p{Script=Sinhala}/u;
 const ENDS_SENTENCE = /[.?!]["')\]]*$/;
 const CUT_OFF = /^(-|–|—|…|\.\.\.)/;
 const LONGEST_REPEATED_PHRASE = 6;
@@ -65,6 +68,8 @@ function isPieceOfNext(live, at) {
   const leadsIn = next.key.length > token.key.length && next.key.startsWith(token.key);
   const isWord = SHORT_WORDS.has(token.key) || token.key.length > 4;
   if (CUT_OFF.test(token.tail)) return leadsIn || (!isWord && next.key[0] === token.key[0]);
+  // Many short Sinhala words begin longer ones: "මේ" and "මේක" are both words.
+  if (SINHALA.test(token.key)) return false;
   const isSound = /^[b-hj-np-z]$/.test(token.key) || UNFINISHED_SYLLABLE.test(token.key);
   const soundsLikeIt = isSound && startingLetters(next.key).includes(token.key[0]);
   const isTitle = TITLES.has(token.key) && isUpper(token.core) && isUpper(next.core);
@@ -77,7 +82,7 @@ function isPieceOfNext(live, at) {
 function isBrokenOff(live, at) {
   const [before, token, again, whole] = live.slice(at - 1, at + 3);
   if (at === 0 || !whole || before.key !== again.key || isNumber(token.key)) return false;
-  const isWord = SHORT_WORDS.has(token.key) || token.key.length > 4;
+  const isWord = SHORT_WORDS.has(token.key) || token.key.length > 4 || SINHALA.test(token.key);
   return !isWord && !isAcronym(token.core) && whole.key.length > token.key.length && whole.key.startsWith(token.key);
 }
 
@@ -102,7 +107,7 @@ function isDeliberate(live, at, size, copies) {
   const last = phrase.at(-1);
   if (endsSentence(last) && !startsSentence(live, at) && !NEVER_LAST.has(last.key)) return true;
   if (copies > 2) return false;
-  if (size === 1 && DOUBLED_ON_PURPOSE.has(key)) return true;
+  if (size === 1 && (DOUBLED_ON_PURPOSE.has(key) || (SINHALA.test(key) && !SINHALA_SAID_ONCE.has(key)))) return true;
   if (size > 1 && PHRASES_DOUBLED_ON_PURPOSE.has(key)) return true;
   return CLAUSE_EDGES.has(last.key) && clauseHasSubordinator(live, at + size - 1);
 }

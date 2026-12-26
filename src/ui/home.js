@@ -161,7 +161,8 @@ function showSpeech({ history }) {
 
 // Settings
 
-function showSettings({ settings }) {
+function showSettings({ settings, status }) {
+  $(".for-sinhala").hidden = !status.sinhala;
   for (const box of $$('input[type="checkbox"][data-setting]')) box.checked = settings[box.dataset.setting];
   $('[data-setting="model"]').value = settings.model;
   $('[data-setting="takeOutFillers"]').disabled = !settings.takeOutRepeats;
@@ -237,7 +238,8 @@ function showNotices({ status, settings }) {
     });
     return button;
   };
-  if (status.engine === "missing") notices.push(["The speech models aren't here yet. Run ", element("kbd", { textContent: "npm run setup" }), " in the Unhurried folder, then open the app again."]);
+  if (status.engine === "missing" && status.installed) notices.push(["Part of Unhurried is missing. Install it again and your dictations will still be here."]);
+  if (status.engine === "missing" && !status.installed) notices.push(["The speech models aren't here yet. Run ", element("kbd", { textContent: "npm run setup" }), " in the Unhurried folder, then open the app again."]);
   if (status.engine === "stopped") notices.push(["The speech engine stopped working. Close Unhurried from its icon by the clock, then open it again."]);
   if (status.engine === "loading") notices.push(["Getting ready. You can already start talking, and the words will arrive in a few seconds."]);
   if (!status.shortcut) notices.push(["Another program is using ", element("span", { className: "keys" }, ...keys(settings.shortcut)), ". ", change(), "."]);

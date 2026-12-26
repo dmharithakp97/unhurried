@@ -4,13 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, Tray, utilityProcess } from "electron";
-import { FILES, MODELS } from "../engine/models.js";
+import { FILES, MODELS, SINHALA, SINHALA_FILES } from "../engine/models.js";
 import { Store } from "./store.js";
 import { typeText } from "./typing.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const ui = (file) => path.join(root, "src/ui", file);
-const models = path.join(root, "models");
+const models = app.isPackaged ? path.join(process.resourcesPath, "models") : path.join(root, "models");
 
 const PILL = { width: 372, height: 100 };
 const PILL_FROM_BOTTOM = 28;
@@ -21,10 +21,10 @@ const INK = { light: "#15171b", dark: "#e9eaed" };
 let store, home, pill, tray, engine;
 let phase = "idle";
 let current = null;
-const status = { engine: "loading", shortcut: true, microphone: true, problem: "" };
+const status = { engine: "loading", shortcut: true, microphone: true, problem: "", installed: app.isPackaged, sinhala: Object.keys(SINHALA_FILES).every((file) => fs.existsSync(path.join(models, SINHALA, file))) };
 
 if (!app.requestSingleInstanceLock()) app.quit();
-app.setAppUserModelId("Unhurried");
+app.setAppUserModelId("com.unhurried.desktop");
 app.on("second-instance", showHome);
 app.on("window-all-closed", () => {});
 app.on("before-quit", () => (engine = null));
@@ -211,7 +211,8 @@ function startEngine() {
   }
   status.engine = "loading";
   status.problem = "";
-  engine = utilityProcess.fork(path.join(root, "src/engine/engine.js"), [models, model], { serviceName: "Unhurried speech" });
+  const withSinhala = status.sinhala && store.settings.sinhala;
+  engine = utilityProcess.fork(path.join(root, "src/engine/engine.js"), [models, model, ...(withSinhala ? ["sinhala"] : [])], { serviceName: "Unhurried speech" });
   const started = engine;
   engine.once("spawn", () => goFirst(started.pid));
   engine.on("message", (message) => {
@@ -277,10 +278,10 @@ ipcMain.on("delete", (_, id) => {
   tellHome();
 });
 ipcMain.on("change", (_, changes) => {
-  if ("openAtLogin" in changes) app.setLoginItemSettings({ ...startup(), openAtLogin: Boolean(changes.openAtLogin) });
-  const { model } = store.settings;
+  if ("openAtLogin" in changes) app.setLoginItemSettings({ ...startup(), name: app.name, openAtLogin: Boolean(changes.openAtLogin) });
+  const { model, sinhala } = store.settings;
   store.change(changes);
-  if (store.settings.model !== model) changeModel();
+  if (store.settings.model !== model || store.settings.sinhala !== sinhala) changeModel();
   tellHome();
 });
 ipcMain.handle("shortcut", (_, shortcut) => {

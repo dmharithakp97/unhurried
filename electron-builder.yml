@@ -1,0 +1,45 @@
+appId: com.unhurried.desktop
+productName: Unhurried
+copyright: Copyright © 2026 Haritha Piyumantha
+directories:
+  output: dist
+  buildResources: installer
+files:
+  - src/**
+  - package.json
+  - "!node_modules/koffi/{doc,vendor}/**"
+  - "!node_modules/koffi/src/**/*.{cc,hh,c,h,S,asm}"
+  - "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**"
+  - "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
+  - "!**/{DirectML,dxcompiler,dxil}.dll"
+  - "!**/*.{md,ts,map}"
+asarUnpack:
+  - "**/*.{node,dll}"
+extraResources:
+  - from: models
+    to: models
+    filter:
+      - "*/*.onnx"
+      - "*/*.weights"
+      - "*/tokens.txt"
+      - "*/ort.config"
+      - "sinhala-stt/*"
+  - from: licences
+    to: licences
+  - THIRD-PARTY-NOTICES.md
+npmRebuild: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+win:
+  target: nsis
+  icon: src/ui/icon.png
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Unhurried-Setup-${version}.${ext}
+  include: installer/uninstall.nsh
+  differentialPackage: false
+publish: null

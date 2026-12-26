@@ -73,6 +73,10 @@
             <option value="quick">Quick</option>
           </select>
         </div>
+        <label class="setting for-sinhala">
+          <span><strong>Understand Sinhala too</strong><span>Speak Sinhala, English or a mix, and it works out which by itself. Sinhala takes a little longer to write.</span></span>
+          <input type="checkbox" data-setting="sinhala" />
+        </label>
         <label class="setting">
           <span><strong>Leave out repeats</strong><span>“I was a co co covert stutterer” is typed as “I was a covert stutterer”.</span></span>
           <input type="checkbox" data-setting="takeOutRepeats" />
@@ -97,7 +101,7 @@
           <button type="button" class="delete-all">Delete all</button>
         </div>
         <p class="fine">Recognition runs on this PC. Unhurried has no account and sends nothing over the internet.</p>
-        <p class="credit">Speech recognition uses NVIDIA's Parakeet models, licensed under CC BY 4.0 and converted to a smaller format by the sherpa-onnx project.</p>
+        <p class="credit">English recognition uses NVIDIA's Parakeet models, licensed under CC BY 4.0 and converted to a smaller format by the sherpa-onnx project. Sinhala recognition is <span lang="en">sinhala-stt</span> by shanaka95, licensed under CC BY-NC 4.0 and taught from Meta's omniASR. That licence is for non-commercial use only, so this app may not be sold.</p>
       </section>
     </main>
     <script type="module" src="home.js"></script>

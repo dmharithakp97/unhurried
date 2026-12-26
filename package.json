@@ -3,19 +3,24 @@
   "productName": "Unhurried",
   "version": "0.1.0",
   "private": true,
-  "description": "Voice dictation that waits for you. Runs on your own computer and is built for people who stutter.",
+  "description": "Voice dictation in English and Sinhala that waits for you. Runs on your own computer and is built for people who stutter.",
   "main": "src/main/main.js",
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "start": "electron .",
-    "test": "node --test"
+    "test": "node --test",
+    "installer": "set ELECTRON_BUILDER_COMPRESSION_LEVEL=3&& electron-builder --win"
   },
   "dependencies": {
     "koffi": "^3.5.1",
+    "onnxruntime-node": "1.29.0",
     "sherpa-onnx-node": "^2.0.4"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   },
-  "type": "module"
+  "type": "module",
+  "author": "Haritha Piyumantha",
+  "license": "UNLICENSED"
 }

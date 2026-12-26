@@ -5,6 +5,7 @@ const DEFAULTS = {
   shortcut: "Control+Shift+Space",
   microphone: "default",
   model: "careful",
+  sinhala: false,
   takeOutRepeats: true,
   takeOutFillers: true,
   keepHistory: true,

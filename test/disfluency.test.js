@@ -87,6 +87,16 @@ test.describe("ordinary sentences", () => {
   stays("Go to Tokyo so someone can see it.");
 });
 
+test.describe("Sinhala, and Sinhala mixed with English", () => {
+  becomes("මම මම ගෙදර යනවා.", "මම ගෙදර යනවා.");
+  becomes("මට මට ඒ meeting meeting එකට යන්න ඕන.", "මට ඒ meeting එකට යන්න ඕන.");
+  becomes("හෙට හෙට හෙට එනවා.", "හෙට එනවා.");
+  becomes("මම um p p project එක ඉවර කළා.", "මම project එක ඉවර කළා.");
+  stays("ටික ටික ඉගෙන ගන්නවා.");
+  stays("මේ මේක මගේ පොත.");
+  stays("මා මේ ගැන කතා කරනවා.");
+});
+
 test("says what it noticed", () => {
   const { noticed } = analyse("Um, I I I like b-b-ball and I want to I want to play");
   assert.deepEqual(noticed.map((n) => [n.type, n.word]), [
