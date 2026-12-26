@@ -10,6 +10,7 @@ struct HistoryView: View {
     }
 
     var body: some View {
+        @Bindable var settings = center.settings
         NavigationStack {
             List {
                 ForEach(days, id: \.day) { day in
@@ -25,10 +26,7 @@ struct HistoryView: View {
                 }
             }
             .navigationTitle("Dictations")
-            .toolbar {
-                @Bindable var settings = center.settings
-                Toggle("Show how I said it", systemImage: "pencil.line", isOn: $settings.showMarks)
-            }
+            .toolbar { Toggle("Show how I said it", systemImage: "pencil.line", isOn: $settings.showMarks) }
         }
     }
 }

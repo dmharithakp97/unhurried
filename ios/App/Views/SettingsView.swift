@@ -10,17 +10,17 @@ struct SettingsView: View {
             Form {
                 Section {
                     NavigationLink("Set up the keyboard") { KeyboardHelp() }
-                    Picker("Stay ready for", selection: $settings.readyMinutes) {
-                        Text("One dictation").tag(0)
-                        Text("5 minutes").tag(5)
-                        Text("15 minutes").tag(15)
-                        Text("1 hour").tag(60)
+                    Picker("Stay awake for it", selection: $settings.readyHours) {
+                        Text("No").tag(0)
+                        Text("1 hour").tag(1)
+                        Text("4 hours").tag(4)
+                        Text("Until I close the app").tag(24 * 365)
                     }
-                    if center.isReadyForKeyboard { Button("Close the microphone now") { center.stopStayingReady() } }
+                    .onChange(of: settings.readyHours) { center.stayReady() }
                 } header: {
                     Text("Keyboard")
                 } footer: {
-                    Text("After a dictation from the keyboard, the microphone stays open this long so the next one starts straight away. iPhone shows an orange dot meanwhile. Nothing is kept until you start talking.")
+                    Text("The keyboard records, and this app writes it down. Awake, it does that behind the app you are in, and uses a little battery. Otherwise the keyboard opens it when you tap Done. The microphone is only on while you talk.")
                 }
 
                 Section("Speech") {
@@ -59,8 +59,9 @@ struct KeyboardHelp: View {
         "Open iPhone Settings, then Apps, Unhurried, Keyboards.",
         "Switch on Unhurried, and Allow Full Access. The keyboard needs it to pass notes to this app. It doesn't record what you type.",
         "In any app, hold the globe key and choose Unhurried.",
-        "Tap Talk. The first time, this app opens. Swipe back and keep talking.",
+        "Tap Talk, take as long as you need, and tap Done.",
     ]
+    @State private var tried = ""
 
     var body: some View {
         List {
@@ -69,6 +70,7 @@ struct KeyboardHelp: View {
                     .padding(.vertical, 4)
             }
             Button("Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+            TextField("Try it here", text: $tried, axis: .vertical).font(.system(.title3, design: .serif)).padding(.vertical, 4)
         }
         .navigationTitle("Keyboard")
         .navigationBarTitleDisplayMode(.inline)

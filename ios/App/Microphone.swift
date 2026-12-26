@@ -1,46 +1,67 @@
 import AVFAudio
 
-/// The iPhone's microphone as 16 kHz sound. It can stay open while the person is in another app, which is the only way
-/// Apple lets a dictation start from the keyboard. Until a dictation starts, nothing it hears is kept.
+/// The iPhone's microphone as 16 kHz sound, for dictations that start in the app. The keyboard records by itself.
 final class Microphone: @unchecked Sendable {
-    private let engine = AVAudioEngine()
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(sampleRate), channels: 1, interleaved: false)!
-    private var converter: AVAudioConverter?
     private let heard: @Sendable ([Float]) -> Void
+    private let lost: @Sendable () -> Void
+    private var engine: AVAudioEngine?
+    private var converter: AVAudioConverter?
+    private var watching: NSObjectProtocol?
 
-    init(_ heard: @escaping @Sendable ([Float]) -> Void) { self.heard = heard }
+    /// `lost` is for when the microphone goes away and no other takes its place.
+    init(heard: @escaping @Sendable ([Float]) -> Void, lost: @escaping @Sendable () -> Void) {
+        self.heard = heard
+        self.lost = lost
+    }
 
-    var isOpen: Bool { engine.isRunning }
+    var isOpen: Bool { engine != nil }
 
     static func askPermission() async -> Bool { await AVAudioApplication.requestRecordPermission() }
 
     func open() throws {
-        guard !engine.isRunning else { return }
+        guard engine == nil else { return }
         let session = AVAudioSession.sharedInstance()
         // Music keeps playing, and a headset's microphone is used if there is one.
         try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .allowBluetoothHFP, .defaultToSpeaker])
         try session.setActive(true)
-
-        let input = engine.inputNode
-        let native = input.outputFormat(forBus: 0)
-        guard native.sampleRate > 0, let converter = AVAudioConverter(from: native, to: format) else { throw SpeechProblem("The microphone isn't available right now.") }
-        self.converter = converter
-        input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 4096, format: native) { [weak self] buffer, _ in self?.pass(buffer) }
-        engine.prepare()
-        try engine.start()
+        try listen()
     }
 
     func close() {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if let watching { NotificationCenter.default.removeObserver(watching) }
+        watching = nil
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop()
+        engine = nil
+        converter = nil
+    }
+
+    private func listen() throws {
+        // A new engine every time, because an old one expects the sound of a headset that may be gone.
+        let engine = AVAudioEngine()
+        let native = engine.inputNode.outputFormat(forBus: 0)
+        guard native.sampleRate > 0, native.channelCount > 0 else { throw SpeechProblem("The microphone isn't available right now.") }
+        engine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: native) { [weak self] buffer, _ in self?.pass(buffer) }
+        engine.prepare()
+        try engine.start()
+        self.engine = engine
+        watching = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            DispatchQueue.main.async { self?.change() }
+        }
+    }
+
+    /// Headphones came or went, which stops the engine.
+    private func change() {
+        guard isOpen else { return }
+        close()
+        do { try listen() } catch { lost() }
     }
 
     private func pass(_ buffer: AVAudioPCMBuffer) {
-        guard let converter else { return }
+        if converter?.inputFormat != buffer.format { converter = AVAudioConverter(from: buffer.format, to: format) }
         let room = AVAudioFrameCount(Double(buffer.frameLength) * format.sampleRate / buffer.format.sampleRate) + 32
-        guard let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: room) else { return }
+        guard let converter, let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: room) else { return }
         var given = false
         converter.convert(to: converted, error: nil) { _, status in
             status.pointee = given ? .noDataNow : .haveData

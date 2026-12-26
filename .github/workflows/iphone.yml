@@ -59,11 +59,23 @@ jobs:
       - name: Build
         working-directory: ios
         run: |
-          set -o pipefail
-          xcodebuild -version
+          begun=$SECONDS
           xcodebuild build -project Unhurried.xcodeproj -scheme Unhurried -configuration Release -destination 'generic/platform=iOS' \
             -clonedSourcePackagesDirPath ~/packages -derivedDataPath build CODE_SIGNING_ALLOWED=NO > full.log 2>&1 || failed=1
-          { xcodebuild -version | tr '\n' ' '; echo; grep -E -A4 "error:|BUILD (SUCCEEDED|FAILED)|Undefined symbol|ld: " full.log | sort -u | head -150; echo "-----"; tail -30 full.log; } > app.log
+          brief() { sed "s|$PWD/||g" | cut -c1-500 | sort -u | head -90; }
+          {
+            echo "$(xcodebuild -version | tr '\n' ' ') after $((SECONDS - begun)) s"
+            grep -E "error: |BUILD (SUCCEEDED|FAILED)|Undefined symbol|^ld: |^  \"_" full.log | brief
+            echo "== warnings"
+            grep "warning: " full.log | grep -E "ios/(App|Shared|Keyboard)" | brief
+            products=build/Build/Products/Release-iphoneos
+            if [ -n "$failed" ] && ! grep -q "ios/App/.*error: " full.log; then
+              # The keyboard is built first, so its mistakes hide those of the app.
+              echo "== the app by itself"
+              xcrun --sdk iphoneos swiftc -typecheck -swift-version 5 -module-name Unhurried -target arm64-apple-ios26.0 -F $products -I $products \
+                -import-objc-header App/Unhurried-Bridging-Header.h $(find App Shared -name '*.swift') 2>&1 | grep "error: " | brief
+            fi
+          } > app.log
           test -z "$failed"
       - name: Package
         working-directory: ios

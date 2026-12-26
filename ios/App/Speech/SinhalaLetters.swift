@@ -1,25 +1,51 @@
 import Foundation
 
-/// Which words the Sinhala list knows, and whether anything it knows begins with these letters.
+/// Which words the Sinhala list knows, and whether anything it knows begins with these letters. There are half a million, so
+/// they are put in order once and then looked up where they lie on disk, which takes no memory and no time to open.
 struct KnownWords {
-    private let sorted: [String]
+    private static let lineEnd = UInt8(ascii: "\n")
+    private let text: Data
 
-    init(_ words: [String]) {
-        sorted = Array(Set(words)).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
-    }
+    init(_ words: [String]) { self.init(inOrder: Self.inOrder(Data(words.joined(separator: "\n").utf8))) }
 
-    private func first(from text: String) -> String? {
-        var low = 0
-        var high = sorted.count
-        while low < high {
-            let middle = (low + high) / 2
-            if sorted[middle].utf16.lexicographicallyPrecedes(text.utf16) { low = middle + 1 } else { high = middle }
+    init(inOrder text: Data) { self.text = text }
+
+    /// The words in the order of their letters, each with a line end after it.
+    static func inOrder(_ words: Data) -> Data {
+        let sorted = [UInt8](words).split { $0 <= UInt8(ascii: " ") }.sorted { $0.lexicographicallyPrecedes($1) }
+        var text = Data(capacity: words.count + 1)
+        for word in sorted {
+            text.append(contentsOf: word)
+            text.append(lineEnd)
         }
-        return low < sorted.count ? sorted[low] : nil
+        return text
     }
 
-    func has(_ word: String) -> Bool { first(from: word).map { $0.utf16.elementsEqual(word.utf16) } ?? false }
-    func begins(_ piece: String) -> Bool { first(from: piece).map { $0.utf16.starts(with: piece.utf16) } ?? false }
+    /// Whether the first word from these letters on starts with them, and whether that is all of it.
+    private func look(_ letters: String) -> (begins: Bool, isWhole: Bool) {
+        let wanted = Array(letters.utf8)
+        return text.withUnsafeBytes { all in
+            func line(from start: Int) -> Slice<UnsafeRawBufferPointer> { all[start..<(all[start...].firstIndex(of: Self.lineEnd) ?? all.count)] }
+            var low = 0
+            var high = all.count
+            while low < high {
+                var middle = (low + high) / 2
+                while middle > low, all[middle - 1] != Self.lineEnd { middle -= 1 }
+                let word = line(from: middle)
+                if word.lexicographicallyPrecedes(wanted) { low = word.endIndex + 1 } else { high = middle }
+            }
+            guard low < all.count else { return (false, false) }
+            let word = line(from: low)
+            return (word.starts(with: wanted), word.count == wanted.count)
+        }
+    }
+
+    func has(_ word: String) -> Bool {
+        let found = look(word)
+        return found.begins && found.isWhole
+    }
+
+    func begins(_ piece: String) -> Bool { look(piece).begins }
 }
 
 /// Finds the likeliest words for a list of letter chances. The same steps as readLetters in src/engine/sinhala.js.

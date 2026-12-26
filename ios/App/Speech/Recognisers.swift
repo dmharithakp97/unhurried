@@ -7,6 +7,14 @@ struct SpeechProblem: LocalizedError {
     init(_ message: String) { errorDescription = message }
 }
 
+/// The slow cores of an iPhone only hold the fast ones up.
+private let fastCores: Int = {
+    var count: Int32 = 0
+    var size = MemoryLayout<Int32>.size
+    guard sysctlbyname("hw.perflevel0.physicalcpu", &count, &size, nil, 0) == 0, count > 0 else { return 2 }
+    return Int(count)
+}()
+
 /// English, with NVIDIA's Parakeet through sherpa-onnx: the same model as the Windows app's "Careful".
 final class EnglishRecogniser: Recogniser, @unchecked Sendable {
     private struct Result: Decodable {
@@ -19,12 +27,12 @@ final class EnglishRecogniser: Recogniser, @unchecked Sendable {
     private let recogniser: OpaquePointer
     private let queue = DispatchQueue(label: "unhurried.english", qos: .userInitiated)
 
-    init(folder: URL, threads: Int) throws {
+    init(folder: URL) throws {
         func file(_ name: String) -> String { folder.appending(path: name).path }
         let model = sherpaOnnxOfflineModelConfig(
             tokens: file("tokens.txt"),
             transducer: sherpaOnnxOfflineTransducerModelConfig(encoder: file("encoder.int8.onnx"), decoder: file("decoder.int8.onnx"), joiner: file("joiner.int8.onnx")),
-            numThreads: threads,
+            numThreads: fastCores,
             modelType: "nemo_transducer"
         )
         var config = sherpaOnnxOfflineRecognizerConfig(featConfig: sherpaOnnxFeatureConfig(sampleRate: sampleRate, featureDim: 80), modelConfig: model)
@@ -74,16 +82,20 @@ final class SinhalaRecogniser: Recogniser, @unchecked Sendable {
     private let reader: LetterReader
     private let queue = DispatchQueue(label: "unhurried.sinhala", qos: .userInitiated)
 
-    init(folder: URL, threads: Int) throws {
+    init(folder: URL) throws {
         var letters = try JSONDecoder().decode([String].self, from: Data(contentsOf: folder.appending(path: "chars.json")))
         letters[0] = ""
         letters[1] = "\u{2047}"
         let likely = try LikelyWords(folder.appending(path: "lm.bin"))
-        let known = KnownWords(try String(contentsOf: folder.appending(path: "lm_words.txt"), encoding: .utf8).split(whereSeparator: \.isWhitespace).map(String.init))
+        let inOrder = folder.appending(path: "words-in-order.txt")
+        if !FileManager.default.fileExists(atPath: inOrder.path) {
+            try KnownWords.inOrder(Data(contentsOf: folder.appending(path: "lm_words.txt"))).write(to: inOrder, options: .atomic)
+        }
+        let known = KnownWords(inOrder: try Data(contentsOf: inOrder, options: .alwaysMapped))
         reader = LetterReader(letters: letters, start: likely.start, after: likely.after,
                               isKnown: { known.has($0) && likely.find($0) > 0 }, begins: known.begins)
         var opened: UnsafeMutableRawPointer?
-        if let problem = ort_open(folder.appending(path: "model.int8.onnx").path, Int32(threads), &opened) {
+        if let problem = ort_open(folder.appending(path: "model.int8.onnx").path, Int32(fastCores), &opened) {
             defer { free(problem) }
             throw SpeechProblem("The Sinhala model didn't open: \(String(cString: problem))")
         }

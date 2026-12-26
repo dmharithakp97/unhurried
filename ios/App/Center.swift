@@ -1,3 +1,4 @@
+import AVFAudio
 import Foundation
 import Observation
 import UIKit
@@ -10,10 +11,11 @@ struct Entry: Codable, Identifiable, Hashable {
     var said: [Said]?
 }
 
-/// Follows a dictation from the first tap to the finished text, for the app and for the keyboard.
+/// Follows a dictation from the first sound to the finished text, whether it comes from this app or from the keyboard.
 @MainActor @Observable
 final class Center {
     enum Phase: Equatable { case idle, opening, listening, writing }
+    enum Source { case microphone, keyboard }
 
     private(set) var phase = Phase.idle
     /// How loud the voice is right now, from 0 to 1.
@@ -22,57 +24,86 @@ final class Center {
     private(set) var isWaiting = false
     private(set) var problem: String?
     private(set) var latest: Entry?
-    /// The keyboard asked for this dictation, so the person should go back to where they were.
+    /// The keyboard is waiting for this one, so the person should go back to where they were.
     private(set) var isForKeyboard = false
-    private(set) var isReadyForKeyboard = false
+    /// The app goes on running behind others, so that the keyboard finds it.
+    private(set) var isStayingReady = false
     let history = History()
     let settings = Settings()
     let models = SpeechModels()
 
-    private struct Engine {
+    private struct Engine: Sendable {
         var english: EnglishRecogniser
         var sinhala: SinhalaRecogniser?
         var core: Core
+        /// Marking takes longer than cleaning up, and must not hold up the next dictation.
+        var marks: Core
     }
 
     private static let quietFor = 1.2
+    private static let modelsStayFor: TimeInterval = 300
     private var engine: Task<Engine, Error>?
-    private var microphone: Microphone?
+    @ObservationIgnored private var microphone: Microphone!
+    private let silence = Silence()
+    private var keyboardSound: KeyboardSound?
     private var dictation: Dictation?
+    private var isFinishing = false
     private var adding: Task<Void, Never>?
+    private var following: Task<Void, Never>?
+    private var watching: Task<Void, Never>?
+    private var note = Channel.Status()
+    private var lastSound = Date()
     private var lastVoice = Date()
     private var loudest: Float = 0.05
     private var readyUntil = Date.distantPast
-    private var pulse: Task<Void, Never>?
+    private var lastUsed = Date()
 
     init() {
+        microphone = Microphone(
+            heard: { samples in Task { @MainActor [weak self] in self?.heard(samples) } },
+            lost: { Task { @MainActor [weak self] in await self?.finish() } }
+        )
         Task { [weak self] in
             for await signal in Channel.shared.signals([.start, .finish, .cancel]) { await self?.heard(signal) }
         }
+        Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(named: AVAudioSession.interruptionNotification) {
+                await self?.interrupted(note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+            }
+        }
     }
 
-    // MARK: From the app and the keyboard
+    // MARK: From the person
 
-    func start(forKeyboard: Bool = false) async {
-        guard phase == .idle, models.isReady else { return }
-        problem = nil
+    func start(_ source: Source = .microphone, forKeyboard: Bool = false) async {
+        guard models.isReady else { return }
+        while phase == .writing { try? await Task.sleep(for: .milliseconds(50)) }
+        if forKeyboard { isForKeyboard = true }
+        guard phase == .idle else { return }
         isForKeyboard = forKeyboard
-        phase = .opening
-        tellKeyboard()
-        guard await Microphone.askPermission() else {
-            return fail("Unhurried needs the microphone. Allow it in Settings, under Apps, Unhurried.")
-        }
+        problem = nil
+        note.message = nil
+        note.finished = nil
+        change(to: .opening)
         do {
             let engine = engine ?? open()
-            let dictation = Dictation(english: Later { try await engine.value.english },
-                                      sinhala: settings.sinhala ? Later { try await engine.value.sinhala } : nil)
-            self.dictation = dictation
+            dictation = Dictation(english: Later { try await engine.value.english },
+                                  sinhala: settings.sinhala ? Later { try await engine.value.sinhala } : nil)
             loudest = 0.05
+            lastSound = Date()
             lastVoice = Date()
-            if microphone == nil {
-                microphone = Microphone { [weak self] samples in Task { @MainActor in self?.heard(samples) } }
+            follow()
+            switch source {
+            case .microphone:
+                guard await Microphone.askPermission() else {
+                    throw SpeechProblem("Unhurried needs the microphone. Allow it in Settings, under Apps, Unhurried.")
+                }
+                silence.stop()
+                try microphone.open()
+            case .keyboard:
+                keyboardSound = KeyboardSound()
+                if keyboardSound == nil { throw SpeechProblem("The keyboard's recording isn't there.") }
             }
-            try microphone?.open()
         } catch {
             fail(error.localizedDescription)
         }
@@ -80,28 +111,40 @@ final class Center {
 
     /// Writes down what was said. `cancelled` keeps the words in the history, but the keyboard doesn't type them.
     func finish(cancelled: Bool = false) async {
-        guard phase == .listening || phase == .opening, let dictation else { return }
-        phase = .writing
-        isWaiting = false
-        voice = 0
+        guard phase == .listening || phase == .opening, !isFinishing, let dictation else { return }
+        isFinishing = true
+        defer { isFinishing = false }
+        // Without this, iOS stops the app within seconds if it is behind another and the microphone closes.
+        let unfinished = UIApplication.shared.beginBackgroundTask()
+        defer { UIApplication.shared.endBackgroundTask(unfinished) }
+
+        // People tap while the last sound is still on their lips.
+        if microphone.isOpen { try? await Task.sleep(for: .milliseconds(250)) }
+        hearKeyboard()
         self.dictation = nil
-        stayReady()
-        tellKeyboard()
+        voice = 0
+        isWaiting = false
+        change(to: .writing)
+        closeMicrophone()
         do {
             await adding?.value
             let words = try await dictation.finish()
-            let core = try await (engine ?? open()).value.core
-            let text = try await core.clean(words, takeOutRepeats: settings.takeOutRepeats, takeOutFillers: settings.takeOutFillers)
+            let engine = try await (engine ?? open()).value
+            let text = try await engine.core.clean(words, takeOutRepeats: settings.takeOutRepeats, takeOutFillers: settings.takeOutFillers)
+            forgetKeyboardSound()
+            lastUsed = Date()
             guard !text.isEmpty else {
-                phase = .idle
-                return tellKeyboard(message: "No words that time")
+                if !cancelled { say("No words that time.") }
+                return change(to: .idle)
             }
             var entry = Entry(text: text)
             latest = entry
-            phase = .idle
-            tellKeyboard(text: cancelled ? nil : text, id: entry.id)
+            if isForKeyboard, !cancelled { note.finished = Channel.Finished(id: entry.id, text: text, at: Date()) }
+            change(to: .idle)
+            if isForKeyboard { stayReady() }
             if settings.keepHistory { history.add(entry) }
-            entry.said = try await core.notice(words, in: dictation.samples)
+            guard let said = try? await engine.marks.notice(words, in: dictation.samples) else { return }
+            entry.said = said
             if latest?.id == entry.id { latest = entry }
             if settings.keepHistory { history.update(entry) }
         } catch {
@@ -109,8 +152,80 @@ final class Center {
         }
     }
 
+    // MARK: From iOS
+
+    /// The app came to the front.
+    func wake() {
+        guard models.isReady else { return }
+        prepare()
+        stayReady()
+        guard phase == .idle else { return }
+        let isStillWanted = note.finished.map { $0.id != Channel.shared.typed && $0.at.timeIntervalSinceNow > -Channel.forgottenAfter } ?? false
+        if !isStillWanted { isForKeyboard = false }
+        guard KeyboardSound.isWaiting else { return }
+        Task {
+            await start(.keyboard, forKeyboard: true)
+            await finish()
+        }
+    }
+
+    /// The keyboard couldn't record, so it opened the app to listen here.
+    func listenForKeyboard() async {
+        // iOS refuses the microphone to an app that isn't quite open yet.
+        for _ in 0..<100 where UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .milliseconds(30)) }
+        await start(forKeyboard: true)
+    }
+
+    private func interrupted(_ type: UInt?) {
+        guard let type, let what = AVAudioSession.InterruptionType(rawValue: type) else { return }
+        if what == .began {
+            // A call or an alarm. What was said so far is written down.
+            if microphone.isOpen { Task { await finish() } }
+        } else if isStayingReady, !microphone.isOpen {
+            try? silence.play()
+        }
+    }
+
+    // MARK: Staying ready
+
+    /// Plays silence for some hours, because otherwise iOS stops the app as soon as another is in front, and the keyboard
+    /// has to open it again.
+    func stayReady() {
+        guard settings.readyHours > 0, Channel.shared.hasKeyboard else { return rest() }
+        readyUntil = Date().addingTimeInterval(Double(settings.readyHours) * 3600)
+        guard !isStayingReady, !microphone.isOpen else { return }
+        do { try silence.play() } catch { return }
+        isStayingReady = true
+        watching = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                guard let self, !Task.isCancelled else { return }
+                self.tidy()
+            }
+        }
+    }
+
+    private func tidy() {
+        guard phase == .idle, UIApplication.shared.applicationState == .background else { return }
+        // iOS closes big apps first, so the models only stay while they are being used. They open again while you talk.
+        if lastUsed.timeIntervalSinceNow < -Self.modelsStayFor { engine = nil }
+        if readyUntil < Date() { rest() }
+    }
+
+    private func rest() {
+        watching?.cancel()
+        watching = nil
+        guard isStayingReady else { return }
+        isStayingReady = false
+        silence.stop()
+        if !microphone.isOpen { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    }
+
     /// Opens the models ahead of time, so the first dictation doesn't wait for them.
-    func prepare() { if models.isReady, engine == nil { _ = open() } }
+    private func prepare() {
+        lastUsed = Date()
+        if engine == nil { _ = open() }
+    }
 
     /// After a setting that changes which models are needed.
     func reopen() {
@@ -118,104 +233,122 @@ final class Center {
         prepare()
     }
 
-    func stopStayingReady() {
-        readyUntil = .distantPast
-        if phase == .idle { rest() }
-    }
-
     // MARK: Inside
 
     private func heard(_ signal: Channel.Signal) async {
         switch signal {
-        case .start: await start(forKeyboard: true)
-        case .finish: await finish()
+        case .start:
+            await start(.keyboard, forKeyboard: true)
+            stayReady()
+        case .finish:
+            isForKeyboard = true
+            await finish()
         case .cancel: await finish(cancelled: true)
         case .changed: break
         }
     }
 
     private func heard(_ samples: [Float]) {
+        guard !samples.isEmpty, phase == .opening || phase == .listening, let dictation else { return }
+        lastSound = Date()
         if phase == .opening {
-            phase = .listening
             lastVoice = Date()
-            tellKeyboard()
+            change(to: .listening)
         }
-        guard phase == .listening, let dictation else { return }
         let before = adding
         adding = Task {
             await before?.value
             await dictation.add(samples)
         }
 
-        let level = (samples.reduce(0) { $0 + $1 * $1 } / Float(max(1, samples.count))).squareRoot()
+        let level = (samples.reduce(0) { $0 + $1 * $1 } / Float(samples.count)).squareRoot()
         loudest = max(loudest * 0.995, level, 0.05)
         voice = Double(min(1, level / loudest))
         if level > max(0.012, loudest * 0.12) { lastVoice = Date() }
-        let waiting = Date().timeIntervalSince(lastVoice) > Self.quietFor
+        let waiting = lastVoice.timeIntervalSinceNow < -Self.quietFor
         if waiting != isWaiting {
             isWaiting = waiting
             tellKeyboard()
         }
     }
 
+    private func hearKeyboard() { if let keyboardSound { heard(keyboardSound.next()) } }
+
+    /// While a dictation goes on, this fetches what the keyboard recorded and gives it a sign of life every second.
+    private func follow() {
+        following?.cancel()
+        following = Task { [weak self] in
+            var turns = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, !Task.isCancelled, self.phase != .idle else { return }
+                turns += 1
+                if turns % 10 == 0 { self.tellKeyboard() }
+                guard self.keyboardSound != nil, self.phase != .writing else { continue }
+                self.hearKeyboard()
+                // The keyboard went away without a word.
+                if self.lastSound.timeIntervalSinceNow < (self.phase == .opening ? -8 : -4) { Task { await self.finish() } }
+            }
+        }
+    }
+
     private func open() -> Task<Engine, Error> {
         let sinhala = settings.sinhala
-        let threads = max(2, min(4, ProcessInfo.processInfo.activeProcessorCount - 2))
         let task = Task.detached(priority: .userInitiated) {
             guard let script = Bundle.main.url(forResource: "core", withExtension: "js") else { throw SpeechProblem("Part of the app is missing.") }
-            return Engine(english: try EnglishRecogniser(folder: SpeechModels.folder.appending(path: SpeechModels.english), threads: threads),
-                          sinhala: sinhala ? try SinhalaRecogniser(folder: SpeechModels.folder.appending(path: SpeechModels.sinhala), threads: threads) : nil,
-                          core: try Core(script: script))
+            let english = try EnglishRecogniser(folder: SpeechModels.folder.appending(path: SpeechModels.english))
+            let other = try sinhala ? SinhalaRecogniser(folder: SpeechModels.folder.appending(path: SpeechModels.sinhala)) : nil
+            return Engine(english: english, sinhala: other, core: try Core(script: script), marks: try Core(script: script))
         }
         engine = task
         return task
     }
 
-    private func fail(_ message: String) {
-        problem = message
-        phase = .idle
-        dictation = nil
-        engine = nil
-        rest()
-        tellKeyboard(message: message)
-    }
-
-    /// Keeps the microphone open for a while, because Apple doesn't let the keyboard open it again from another app.
-    private func stayReady() {
-        guard isForKeyboard || isReadyForKeyboard, settings.readyMinutes > 0 else { return rest() }
-        readyUntil = Date().addingTimeInterval(Double(settings.readyMinutes) * 60)
-        isReadyForKeyboard = true
-        guard pulse == nil else { return }
-        pulse = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                guard let self else { return }
-                if self.phase == .idle, Date() > self.readyUntil { return self.rest() }
-                self.tellKeyboard(quietly: true)
-            }
+    private func closeMicrophone() {
+        guard microphone.isOpen else { return }
+        microphone.close()
+        if isStayingReady {
+            try? silence.play()
+        } else {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
 
-    private func rest() {
-        pulse?.cancel()
-        pulse = nil
-        isReadyForKeyboard = false
-        microphone?.close()
+    private func forgetKeyboardSound() {
+        guard keyboardSound != nil else { return }
+        keyboardSound = nil
+        Channel.shared.removeSound()
+    }
+
+    private func fail(_ message: String) {
+        say(message)
+        dictation = nil
+        engine = nil
+        closeMicrophone()
+        forgetKeyboardSound()
+        change(to: .idle)
+    }
+
+    private func say(_ message: String) {
+        problem = message
+        note.message = message
+    }
+
+    private func change(to new: Phase) {
+        phase = new
         tellKeyboard()
     }
 
-    private func tellKeyboard(text: String? = nil, id: UUID? = nil, message: String? = nil, quietly: Bool = false) {
-        var status = Channel.shared.status
-        status.phase = switch phase {
-        case .idle: isReadyForKeyboard ? .ready : .asleep
-        case .opening: .ready
-        case .listening: isWaiting ? .waiting : .listening
+    private func tellKeyboard() {
+        note.phase = switch phase {
+        case .idle: .ready
+        case .opening: .opening
+        case .listening: .listening
         case .writing: .writing
         }
-        if let text { (status.text, status.textID) = (text, id) }
-        if !quietly { status.message = message }
-        status.at = Date()
-        Channel.shared.publish(status, quietly: quietly)
+        note.isWaiting = isWaiting
+        note.at = Date()
+        Channel.shared.publish(note)
     }
 }
 
@@ -274,6 +407,6 @@ final class Settings {
     var takeOutFillers = value("takeOutFillers", true) { didSet { UserDefaults.standard.set(takeOutFillers, forKey: "takeOutFillers") } }
     var keepHistory = value("keepHistory", true) { didSet { UserDefaults.standard.set(keepHistory, forKey: "keepHistory") } }
     var showMarks = value("showMarks", true) { didSet { UserDefaults.standard.set(showMarks, forKey: "showMarks") } }
-    /// How long the microphone stays open for the keyboard after a dictation, in minutes.
-    var readyMinutes = value("readyMinutes", 5) { didSet { UserDefaults.standard.set(readyMinutes, forKey: "readyMinutes") } }
+    /// How long the app stays awake for the keyboard after it was last used.
+    var readyHours = value("readyHours", 4) { didSet { UserDefaults.standard.set(readyHours, forKey: "readyHours") } }
 }

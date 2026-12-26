@@ -3,17 +3,20 @@ import SwiftUI
 struct TalkView: View {
     @Environment(Center.self) private var center
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isShowingKeyboardHelp = false
 
     private var isListening: Bool { center.phase == .listening }
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 24)
-            Button(action: tap) { mark }
-                .buttonStyle(.plain)
-                .disabled(center.phase == .writing || center.phase == .opening)
-                .accessibilityLabel(isListening ? "Done" : "Talk")
-                .sensoryFeedback(.impact, trigger: isListening)
+            Button(action: tap) {
+                FermataMark(width: 220, isListening: isListening, isWaiting: center.isWaiting, voice: center.voice).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(center.phase == .writing || center.phase == .opening)
+            .accessibilityLabel(isListening ? "Done" : "Talk")
+            .sensoryFeedback(.impact, trigger: isListening)
             Text(title)
                 .font(.system(.title, design: .serif))
                 .contentTransition(.opacity)
@@ -29,22 +32,7 @@ struct TalkView: View {
             if let latest = center.latest, center.phase == .idle { LatestView(entry: latest) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var mark: some View {
-        ZStack {
-            Fermata(drawn: isListening && !center.isWaiting ? 0 : 1)
-                .stroke(.primary, style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.7), value: center.isWaiting)
-            Circle()
-                .fill(Color.amber)
-                .frame(width: 34, height: 34)
-                .scaleEffect(isListening ? 1 + center.voice * 1.4 : 1)
-                .offset(y: 26)
-                .animation(reduceMotion ? nil : .linear(duration: 0.1), value: center.voice)
-        }
-        .frame(width: 220, height: 170)
-        .contentShape(.rect)
+        .sheet(isPresented: $isShowingKeyboardHelp) { NavigationStack { KeyboardHelp() } }
     }
 
     private var title: String {
@@ -59,6 +47,7 @@ struct TalkView: View {
     private var detail: String {
         if let problem = center.problem { return problem }
         switch center.phase {
+        case .idle where center.isForKeyboard && center.latest != nil: return "Swipe back, and the keyboard types it."
         case .idle: return "Tap, and take as long as you need."
         case .listening where center.isForKeyboard: return "Swipe back to your app. It keeps listening."
         case .listening: return "Tap again when you've finished."
@@ -73,6 +62,8 @@ struct TalkView: View {
                 Button("Done") { Task { await center.finish() } }.buttonStyle(.borderedProminent)
             }
             .controlSize(.large)
+        } else if center.phase == .idle, !Channel.shared.hasKeyboard {
+            Button("Use it in other apps") { isShowingKeyboardHelp = true }.buttonStyle(.bordered)
         }
     }
 

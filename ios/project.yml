@@ -15,6 +15,7 @@ settings:
     CURRENT_PROJECT_VERSION: 1
     TARGETED_DEVICE_FAMILY: "1"
     GENERATE_INFOPLIST_FILE: NO
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
 targets:
   Unhurried:
     type: application
@@ -28,6 +29,7 @@ targets:
       - package: sherpa-onnx
         product: sherpa-onnx
       - sdk: JavaScriptCore.framework
+      - sdk: CoreML.framework
       - sdk: libc++.tbd
     settings:
       base:
@@ -63,13 +65,15 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.unhurried.phone.keyboard
-        APPLICATION_EXTENSION_API_ONLY: YES
+        # Opening the app from the keyboard goes through a call that extensions aren't meant to use.
+        APPLICATION_EXTENSION_API_ONLY: NO
     info:
       path: Generated/Keyboard-Info.plist
       properties:
         CFBundleDisplayName: Unhurried
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMicrophoneUsageDescription: Unhurried writes down what you say. The sound stays on this iPhone and is never kept.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController

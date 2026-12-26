@@ -9,11 +9,7 @@ struct WelcomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
-            ZStack {
-                Fermata().stroke(.primary, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                Circle().fill(Color.amber).frame(width: 22, height: 22).offset(y: 16)
-            }
-            .frame(width: 130, height: 100)
+            FermataMark(width: 130)
             Text("Take as long as you need.").font(.system(.largeTitle, design: .serif))
             Text("Tap once, talk in English, Sinhala or both, and tap again when you've finished. Pauses and blocks never end it, and repeated sounds aren't written.")
                 .foregroundStyle(.secondary)
@@ -22,7 +18,7 @@ struct WelcomeView: View {
                 ProgressView(value: center.models.progress) { Text("Getting the speech models") } currentValueLabel: {
                     Text("\(center.models.received.formatted(.byteCount(style: .file))) of \(size)").monospacedDigit()
                 }
-                Text("Keep the app open. This happens once.").font(.footnote).foregroundStyle(.secondary)
+                Text("This happens once. You can leave the app meanwhile, or lock the phone.").font(.footnote).foregroundStyle(.secondary)
             } else {
                 if let problem = center.models.problem { Text(problem).foregroundStyle(Color.amber) }
                 Button { Task { await center.models.download() } } label: {
@@ -35,6 +31,5 @@ struct WelcomeView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: center.models.isDownloading) { UIApplication.shared.isIdleTimerDisabled = center.models.isDownloading }
     }
 }

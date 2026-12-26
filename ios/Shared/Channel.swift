@@ -1,29 +1,40 @@
 import Foundation
 
-/// How the keyboard and the app talk. Apple doesn't let a keyboard use the microphone, so the app listens and the
-/// keyboard types: small notes go through the folder they share, and a signal without content says there is something new.
+/// How the keyboard and the app work together. A keyboard has no room for the speech models, so it records and types, and
+/// the app turns the sound into words. The sound and a few small notes go through the folder they share, and signals
+/// without content say that there is something new.
 struct Channel: Sendable {
     enum Signal: String, CaseIterable {
+        /// The keyboard has started to record.
         case start = "com.unhurried.start"
         case finish = "com.unhurried.finish"
         case cancel = "com.unhurried.cancel"
+        /// The app has changed its note.
         case changed = "com.unhurried.changed"
     }
 
+    /// The app's note to the keyboard. Nobody else writes it.
     struct Status: Codable, Equatable {
-        enum Phase: String, Codable { case asleep, ready, listening, waiting, writing, failed }
-        var phase = Phase.asleep
-        /// The last dictation, for the keyboard to type once.
-        var text: String?
-        var textID: UUID?
+        enum Phase: String, Codable { case ready, opening, listening, writing }
+        var phase = Phase.ready
+        /// The person has been quiet for a moment.
+        var isWaiting = false
+        var finished: Finished?
         var message: String?
-        var at = Date()
+        /// While a dictation goes on, this is never more than a second old. If it is, iOS has stopped the app.
+        var at = Date.distantPast
+    }
 
-        /// The app says it is there every second while the microphone is open.
-        var isAwake: Bool { phase != .asleep && Date().timeIntervalSince(at) < 4 }
+    /// A dictation for the keyboard to type, once.
+    struct Finished: Codable, Equatable {
+        var id: UUID
+        var text: String
+        var at: Date
     }
 
     static let shared = Channel()
+    /// A dictation that nobody came back for in this many seconds isn't typed any more. The app still has it.
+    static let forgottenAfter = 120.0
 
     /// Installing with a free Apple ID can rename the shared folder, so its name is read from what Apple signed.
     private static let group: String = {
@@ -37,22 +48,49 @@ struct Channel: Sendable {
         return groups.first { $0.contains("unhurried") } ?? groups.first ?? usual
     }()
 
-    private var file: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.group)?.appending(path: "status.json")
+    private var folder: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.group) }
+
+    private func read(_ name: String) -> Data? { folder.flatMap { try? Data(contentsOf: $0.appending(path: name)) } }
+
+    private func write(_ data: Data, _ name: String) {
+        guard let folder else { return }
+        try? data.write(to: folder.appending(path: name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    var isShared: Bool { file != nil }
+    // MARK: Notes
 
-    var status: Status {
-        guard let file, let data = try? Data(contentsOf: file) else { return Status() }
-        return (try? JSONDecoder().decode(Status.self, from: data)) ?? Status()
+    var status: Status { read("status.json").flatMap { try? JSONDecoder().decode(Status.self, from: $0) } ?? Status() }
+
+    func publish(_ status: Status) {
+        guard let data = try? JSONEncoder().encode(status) else { return }
+        write(data, "status.json")
+        send(.changed)
     }
 
-    func publish(_ status: Status, quietly: Bool = false) {
-        guard let file, let data = try? JSONEncoder().encode(status) else { return }
-        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        if !quietly { send(.changed) }
+    /// The dictation that was typed last. iOS makes new keyboards all the time, and none of them may type it again.
+    var typed: UUID? { read("typed").flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) } }
+
+    func noteTyped(_ id: UUID) { write(Data(id.uuidString.utf8), "typed") }
+
+    /// Whether the keyboard has ever been up with Full Access. Without that it can't write here.
+    var hasKeyboard: Bool { read("keyboard") != nil }
+
+    func noteKeyboard() { if !hasKeyboard { write(Data("yes".utf8), "keyboard") } }
+
+    // MARK: Sound
+
+    /// What the keyboard records, as 16-bit numbers at 16 kHz. The app reads it while it grows, and deletes it when the
+    /// words are written.
+    var sound: URL? { folder?.appending(path: "sound.pcm") }
+
+    func newSound() -> FileHandle? {
+        guard let sound, FileManager.default.createFile(atPath: sound.path, contents: nil) else { return nil }
+        return try? FileHandle(forWritingTo: sound)
     }
+
+    func removeSound() { if let sound { try? FileManager.default.removeItem(at: sound) } }
+
+    // MARK: Signals
 
     func send(_ signal: Signal) {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(signal.rawValue as CFString), nil, nil, true)

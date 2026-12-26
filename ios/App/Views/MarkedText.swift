@@ -39,7 +39,8 @@ struct MarkedText: View {
             if run.contains(where: { $0.again != nil && $0.again != "filler" }) {
                 pieces.append(.tie(run + (word.map { [$0] } ?? [])))
             } else {
-                pieces += run.map { $0.pause.map(Piece.pause) ?? .word($0) } + (word.map { [.word($0)] } ?? [])
+                for item in run { pieces.append(item.pause.map(Piece.pause) ?? .word(item)) }
+                if let word { pieces.append(.word(word)) }
             }
             run = []
         }
@@ -60,7 +61,14 @@ struct MarkedText: View {
         Text(item.text ?? "")
             .foregroundStyle(item.again == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.pencil))
             .overlay(alignment: .top) { if item.held != nil { Capsule().fill(Color.pencil).frame(height: 1.8).offset(y: -2) } }
-            .accessibilityLabel((item.text ?? "") + (item.held.map { ", held for \($0.formatted()) seconds" } ?? "") + (item.again == nil ? "" : ", repeated"))
+            .accessibilityLabel(spoken(item))
+    }
+
+    private func spoken(_ item: Said) -> String {
+        var words = item.text ?? ""
+        if let held = item.held { words += ", held for \(held.formatted()) seconds" }
+        if item.again != nil { words += ", repeated" }
+        return words
     }
 
     private func pause(_ seconds: Double) -> some View {

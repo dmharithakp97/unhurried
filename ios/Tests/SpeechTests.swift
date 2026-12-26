@@ -173,6 +173,14 @@ private actor PretendSinhala: Recogniser {
         #expect(read(reader(["bat": -1, "cat": -4, "at": -1]), heard) == "bat at")
     }
 
+    @Test func onlyWordsOfTheListAreKnown() {
+        let known = KnownWords(["යනවා", "ගෙදර", "මම", "යන", "ගෙ", "ෆිල්ම්", "ගෙදර"])
+        #expect(["මම", "ගෙදර", "ගෙ", "යන", "යනවා", "ෆිල්ම්"].allSatisfy(known.has))
+        #expect(!["ම", "ගෙද", "යනවාය", "අ", "ෆ", "zzz", ""].contains(where: known.has))
+        #expect(["ම", "ගෙ", "ගෙද", "යනව", "ෆිල්ම්", ""].allSatisfy(known.begins))
+        #expect(!["මමම", "ගෙදරට", "අ", "ෆිල්ම්ස්", "zzz"].contains(where: known.begins))
+    }
+
     @Test func aWordIsWrittenInOneAlphabet() {
         #expect(["ඩොක්tර", "meeting", "ගෙදර", "pලෑන්"].map(SinhalaSpelling.inOneAlphabet) == ["ඩොක්ට්ර", "meeting", "ගෙදර", "ප්ලෑන්"])
     }
