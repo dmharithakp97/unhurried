@@ -143,7 +143,13 @@ final class Center {
             }
             var entry = Entry(text: text)
             latest = entry
-            if isForKeyboard, !cancelled { note.finished = Channel.Finished(id: entry.id, text: text, at: Date()) }
+            if isForKeyboard, !cancelled {
+                note.finished = Channel.Finished(id: entry.id, text: text, at: Date())
+                if !Channel.shared.isShared {
+                    UIPasteboard.general.string = text
+                    problem = "Copied. Swipe back and paste it."
+                }
+            }
             change(to: .idle)
             if isForKeyboard { stayReady() }
             if settings.keepHistory { history.add(entry) }

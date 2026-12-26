@@ -59,7 +59,7 @@ The `ios` folder has the same app for iPhones with iOS 26 or newer: English, Sin
 | The keyboard | `ios/Keyboard` |
 | What the app and the keyboard tell each other | `ios/Shared/Channel.swift` |
 
-iOS doesn't give keyboards the microphone, or enough memory for the models. So the keyboard records through a web view, which may use the microphone, and the app turns the sound into words. For that the app stays awake behind the others, playing silence. If iOS has closed it, the recording waits, and the keyboard opens the app to have it written down.
+iOS doesn't give keyboards the microphone, or enough memory for the models. So the keyboard records through a web view, which may use the microphone, and the app turns the sound into words. If the keyboard can't record, it opens the app, and that listens instead. For that the app stays awake behind the others, playing silence. If iOS has closed it, the recording waits, and the keyboard opens the app to have it written down.
 
 GitHub builds it on a Mac: a push to the `iphone` branch puts `Unhurried.ipa` in the `report-app` branch. A push to `iphone-try` uses the app in the simulator like a person would, and leaves notes and pictures in `report-try`. The speech rules are also tested on Linux, with `swift test --package-path ios`.
 

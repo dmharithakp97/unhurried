@@ -80,7 +80,7 @@ final class WalkThroughTests: XCTestCase {
         try XCTSkipUnless(Self.isKeyboardOn)
         launch(keyboardSound: "english.pcm")
         openKeyboardHelp()
-        let field = app.textFields["Try it here"].exists ? app.textFields["Try it here"] : app.textViews.firstMatch
+        let field = app.descendants(matching: .any).matching(identifier: "try").firstMatch
         field.tap()
         XCTAssertTrue(bringUpKeyboard(in: app), "the keyboard didn't come up")
         picture("16-keyboard")
@@ -127,7 +127,7 @@ final class WalkThroughTests: XCTestCase {
         try XCTSkipUnless(Self.isKeyboardOn)
         launch()
         openKeyboardHelp()
-        let field = app.textFields["Try it here"].exists ? app.textFields["Try it here"] : app.textViews.firstMatch
+        let field = app.descendants(matching: .any).matching(identifier: "try").firstMatch
         field.tap()
         XCTAssertTrue(bringUpKeyboard(in: app), "the keyboard didn't come up")
         sleep(2)

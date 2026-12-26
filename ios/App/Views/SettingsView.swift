@@ -54,25 +54,57 @@ struct SettingsView: View {
     }
 }
 
+/// The way to the keyboard. Every step ticks itself off once the iPhone says that it is done.
 struct KeyboardHelp: View {
-    private let steps = [
-        "Open iPhone Settings, then Apps, Unhurried, Keyboards.",
-        "Switch on Unhurried, and Allow Full Access. The keyboard needs it to pass notes to this app. It doesn't record what you type.",
-        "In any app, hold the globe key and choose Unhurried.",
-        "Tap Talk, take as long as you need, and tap Done.",
-    ]
+    @State private var isAdded = false
+    @State private var isWorking = false
     @State private var tried = ""
 
     var body: some View {
         List {
-            ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
-                Label { Text(step) } icon: { Text("\(i + 1)").font(.system(.title3, design: .serif)).foregroundStyle(Color.pencil) }
-                    .padding(.vertical, 4)
+            Section {
+                step(1, "Tap Open Settings, then Keyboards, and switch on Unhurried.", isDone: isAdded)
+                step(2, "Allow Full Access there too. The keyboard can't record or reach this app without it, and it sends nothing anywhere.", isDone: isWorking)
+                step(3, "In any app, hold the globe key and choose Unhurried.", isDone: isWorking)
+                step(4, "Tap Talk, take as long as you need, and tap Done.", isDone: !tried.isEmpty && isWorking)
+                Button("Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
             }
-            Button("Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
-            TextField("Try it here", text: $tried, axis: .vertical).font(.system(.title3, design: .serif)).padding(.vertical, 4)
+            Section("Try it here") {
+                TextField("Hold the globe key, and choose Unhurried", text: $tried, axis: .vertical)
+                    .font(.system(.title3, design: .serif))
+                    .padding(.vertical, 4)
+                    .accessibilityIdentifier("try")
+            }
         }
         .navigationTitle("Keyboard")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            while !Task.isCancelled {
+                isAdded = Self.isSwitchedOn
+                isWorking = Channel.shared.hasKeyboard
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private func step(_ number: Int, _ text: String, isDone: Bool) -> some View {
+        Label {
+            Text(text).foregroundStyle(isDone ? .secondary : .primary)
+        } icon: {
+            if isDone {
+                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.pencil).transition(.scale.combined(with: .opacity))
+            } else {
+                Text("\(number)").font(.system(.title3, design: .serif)).foregroundStyle(Color.pencil)
+            }
+        }
+        .padding(.vertical, 4)
+        .animation(.spring(duration: 0.4), value: isDone)
+        .accessibilityValue(isDone ? "Done" : "")
+    }
+
+    /// The iPhone's own list of keyboards that are switched on.
+    private static var isSwitchedOn: Bool {
+        guard let app = Bundle.main.bundleIdentifier, let keyboards = UserDefaults.standard.object(forKey: "AppleKeyboards") as? [String] else { return false }
+        return keyboards.contains { $0.hasPrefix(app) }
     }
 }

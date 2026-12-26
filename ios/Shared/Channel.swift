@@ -50,6 +50,9 @@ struct Channel: Sendable {
 
     private var folder: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.group) }
 
+    /// Apple can refuse the shared folder to an app that isn't signed the usual way.
+    var isShared: Bool { folder != nil }
+
     private func read(_ name: String) -> Data? { folder.flatMap { try? Data(contentsOf: $0.appending(path: name)) } }
 
     private func write(_ data: Data, _ name: String) {

@@ -43,7 +43,8 @@ jobs:
 
   app:
     needs: logic
-    runs-on: macos-26
+    # Macs with an Intel processor have the shorter queue, and build for the phone just as well.
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
