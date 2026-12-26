@@ -40,6 +40,7 @@ jobs:
           xcodebuild build-for-testing -project Unhurried.xcodeproj -scheme Unhurried -configuration Release -destination "id=$phone" ONLY_ACTIVE_ARCH=YES \
             -clonedSourcePackagesDirPath ~/packages -derivedDataPath build > full.log 2>&1 || failed=1
           grep -E "error: |BUILD (SUCCEEDED|FAILED)|Undefined symbol|^ld: " full.log | sed "s|$PWD/||g" | cut -c1-500 | sort -u | head -60 > ../report/build.log
+          { xcrun simctl list runtimes | grep iOS; ls /Applications | grep Xcode; } >> ../report/build.log
           # Says that the long part has begun.
           cd ../report && git init -q -b report-try && git add build.log
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "${failed:+not }built $GITHUB_SHA"
