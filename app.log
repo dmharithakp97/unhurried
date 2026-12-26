@@ -1,0 +1,17 @@
+Xcode 26.6 Build version 17F113  after 148 s
+** BUILD SUCCEEDED **
+== warnings
+-rw-r--r--  1 runner  staff  12132524 Dec 26 22:06 Unhurried.ipa
+4.0K	build/Build/Products/Release-iphoneos/Unhurried.app/Settings.bundle
+8.0K	build/Build/Products/Release-iphoneos/Unhurried.app/_CodeSignature
+8.0K	build/Build/Products/Release-iphoneos/Unhurried.app/AppIcon76x76@2x~ipad.png
+ 32K	build/Build/Products/Release-iphoneos/Unhurried.app/core.js
+ 56K	build/Build/Products/Release-iphoneos/Unhurried.app/Assets.car
+596K	build/Build/Products/Release-iphoneos/Unhurried.app/PlugIns
+ 41M	build/Build/Products/Release-iphoneos/Unhurried.app/Unhurried
+ 42M	build/Build/Products/Release-iphoneos/Unhurried.app
+[Dict]
+	[Key] com.apple.security.application-groups
+	[Value]
+		[Array]
+			[String] group.com.unhurried.shared
