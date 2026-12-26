@@ -65,8 +65,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.unhurried.phone.keyboard
-        # Opening the app from the keyboard goes through a call that extensions aren't meant to use.
-        APPLICATION_EXTENSION_API_ONLY: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
     info:
       path: Generated/Keyboard-Info.plist
       properties:

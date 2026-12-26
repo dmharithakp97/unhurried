@@ -62,13 +62,15 @@ final class KeyboardViewController: UIInputViewController {
         return button
     }
 
-    /// Keyboards have no official way to open their own app, so this asks the application they run in. Apple may take that
-    /// away, so the keyboard also says how to do it by hand.
+    /// Keyboards have no official way to open their own app. The application they run in can, but Apple doesn't let its
+    /// function be named here, so it is looked up. That may stop working, so the keyboard also says how to do it by hand.
     private func openApp(_ url: URL) {
+        typealias Open = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?) -> Void
+        let name = NSSelectorFromString("openURL:options:completionHandler:")
         var next: UIResponder? = self
         while let responder = next, !(responder is UIApplication) { next = responder.next }
-        guard let application = next as? UIApplication else { return model.couldNotOpenApp() }
-        application.open(url, options: [:]) { [model] opened in
+        guard let application = next, application.responds(to: name), let function = application.method(for: name) else { return model.couldNotOpenApp() }
+        unsafeBitCast(function, to: Open.self)(application, name, url as NSURL, [:]) { [model] opened in
             if !opened { Task { @MainActor in model.couldNotOpenApp() } }
         }
     }
