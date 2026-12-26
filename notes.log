@@ -1,0 +1,18 @@
+21:47:55 the models are there: 1.2G
+21:47:57 the shared folder: /Users/runner/Library/Developer/CoreSimulator/Devices/FE35E0E6-E9D0-43D9-B622-8DC82794E7D8/data/Containers/Shared/AppGroup/E3005E67-B94E-47F0-BC99-03D92EE5FB51
+21:48:20 ready: Ss, 1.0% of a core, 217 MB
+21:48:53 in front: after 0.0 s: කවදාවත් නොබලපු හොඳම ෆිල්ම් ලැයිස්තුවට Well, I don't wish to see it any more, observed Phebe, turning away her eyes. It is certainly very like the old portrait. අවසන් වර ලියනා විටදී
+21:53:36 behind Safari for two and a half minutes: Ss, 0.9% of a core, 65 MB
+21:53:55 behind Safari: after 0.0 s: Well, I don't wish to see it any more, observed Phebe, turning away her eyes. It is certainly very like the old portrait.
+21:54:24 recorded while the app was closed, then opened: after 8.0 s: Well, I don't wish to see it any more, observed Phebe, turning away her eyes. It is certainly very like the old portrait.
+21:57:49 the keyboard came up with Full Access: yes
+21:58:06 on the keyboard: after 0.0 s: Well, I don't wish to see it any more, observed Phebe, turning away her eyes. It is certainly very like the old portrait.
+21:58:09 typed: yes
+21:58:28 own microphone, second 1: 30720 bytes, {"isWaiting":false,"phase":"listening","at":820015106.959877
+21:58:29 own microphone, second 2: 100352 bytes, {"isWaiting":false,"phase":"listening","at":820015109.113204
+21:58:30 own microphone, second 3: 139264 bytes, {"at":820015110.1704,"phase":"listening","isWaiting":false}
+21:58:32 own microphone, second 4: 180224 bytes, {"isWaiting":false,"phase":"listening","at":820015111.227814
+21:58:40 own microphone, second 5: 247808 bytes, {"isWaiting":false,"phase":"listening","at":820015114.417885
+21:59:15 own microphone, second 6: 835584 bytes, {"isWaiting":false,"phase":"listening","at":820015134.90759}
+22:00:16 own microphone recorded 6.0 s, loudest 0.636
+22:00:22 finished: Ss, 0.7% of a core, 1203 MB
