@@ -1,0 +1,18 @@
+21:44:01 the models are there: 1.2G
+21:44:09 the shared folder: /Users/runner/Library/Developer/CoreSimulator/Devices/8EAD6859-92EA-4677-8095-6F38CFAA90A9/data/Containers/Shared/AppGroup/C157905C-D567-416F-BF8F-60268494DB77
+21:44:50 ready: Rs, 74.8% of a core, 1123 MB
+21:48:44 in front: after 0.0 s: කවදාවත් නොබලපු හොඳම ෆිල්ම් ලැයිස්තුවට Well, I don't wish to see it any more, observed Phebe, turning away her eyes. It is certainly very like the old portrait. අවසන් වර ලියනා විටදී
+21:51:25 behind Safari for two and a half minutes: Rs, 47.4% of a core, 902 MB
+21:52:07 behind Safari: after 21.0 s: Well, I don't wish to see it any more, observed Phebe, turning away her eyes. It is certainly very like the old portrait.
+21:52:39 recorded while the app was closed, then opened: after 20.0 s: Well, I don't wish to see it any more, observed Phebe, turning away her eyes. It is certainly very like the old portrait.
+21:55:48 the keyboard came up with Full Access: yes
+21:56:45 on the keyboard: after 0.0 s: Well, I don't wish to see it any more, observed Phebe, turning away her eyes. It is certainly very like the old portrait.
+21:56:49 typed: yes
+21:57:18 own microphone, second 1: 0 bytes, {"phase":"ready","isWaiting":false,"at":820014999.629965,"fi
+21:57:19 own microphone, second 2: 0 bytes, {"phase":"ready","isWaiting":false,"at":820014999.629965,"fi
+21:57:20 own microphone, second 3: 0 bytes, {"phase":"ready","isWaiting":false,"at":820014999.629965,"fi
+21:57:22 own microphone, second 4: 0 bytes, {"phase":"ready","isWaiting":false,"at":820014999.629965,"fi
+21:57:24 own microphone, second 5: no bytes, {"phase":"ready","isWaiting":false,"at":820014999.629965,"fi
+21:57:25 own microphone, second 6: no bytes, {"phase":"ready","isWaiting":false,"at":820014999.629965,"fi
+21:57:28 own microphone recorded nothing: [Errno 2] No such file or directory: '/Users/runner/Library/Developer/CoreSimulator/Devices/8EAD6859-92EA-4677-8095-6F38CFAA90A9/data/Containers/Shared/AppGroup/C157905C-D567-416F-BF8F-60268494DB77/sound.pcm'
+21:57:37 finished: Rs, 60.1% of a core, 821 MB
