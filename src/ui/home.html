@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Unhurried</title>
+    <link rel="stylesheet" href="home.css" />
+  </head>
+  <body>
+    <header>
+      <p class="name">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 33a17 17 0 0 1 34 0" /><circle cx="24" cy="31" r="4.5" /></svg>
+        Unhurried
+      </p>
+      <nav aria-label="Pages">
+        <button type="button" data-page="dictations" aria-current="page">Dictations</button>
+        <button type="button" data-page="speech">Your speech</button>
+        <button type="button" data-page="settings">Settings</button>
+      </nav>
+    </header>
+
+    <main>
+      <div class="notices" role="status"></div>
+
+      <section id="dictations">
+        <div class="welcome" hidden>
+          <h1>Take as long as you need.</h1>
+          <p class="lead">
+            Put the cursor in any program, press <span class="keys"></span> and talk. Press it again when you've finished.
+            Pauses and blocks never end it, and repeated sounds don't get typed.
+          </p>
+          <label for="try">Try it here first</label>
+          <textarea id="try" rows="4" placeholder="Click here, press the shortcut, and say something."></textarea>
+        </div>
+        <div class="list-head" hidden>
+          <h1>Dictations</h1>
+          <label class="switch"><input type="checkbox" data-setting="showMarks" /> Show how I said it</label>
+        </div>
+        <div class="list"></div>
+        <button type="button" class="older" hidden>Show older</button>
+      </section>
+
+      <section id="speech" hidden>
+        <h1>Your speech</h1>
+        <p class="lead">What Unhurried noticed in your dictations over the last 30 days. It misses some and is sometimes wrong, so take it as a rough picture and not a score. Only this PC has it.</p>
+        <dl class="noticed"></dl>
+        <p class="empty" hidden>Nothing yet. This fills in as you dictate.</p>
+      </section>
+
+      <section id="settings" hidden>
+        <h1>Settings</h1>
+        <div class="setting">
+          <div>
+            <h2 id="shortcut-name">Shortcut</h2>
+            <p class="shortcut-help">Starts a dictation, and finishes it.</p>
+          </div>
+          <button type="button" class="shortcut" aria-labelledby="shortcut-name"><span class="keys"></span></button>
+        </div>
+        <div class="setting">
+          <div>
+            <h2 id="microphone-name">Microphone</h2>
+            <p>It's only on while you're dictating.</p>
+          </div>
+          <select data-setting="microphone" aria-labelledby="microphone-name"></select>
+        </div>
+        <div class="setting">
+          <div>
+            <h2 id="model-name">Recognition</h2>
+            <p>Careful gets more words right and notices more. Quick needs about half the time and memory.</p>
+          </div>
+          <select data-setting="model" aria-labelledby="model-name">
+            <option value="careful">Careful</option>
+            <option value="quick">Quick</option>
+          </select>
+        </div>
+        <label class="setting">
+          <span><strong>Leave out repeats</strong><span>“I was a co co covert stutterer” is typed as “I was a covert stutterer”.</span></span>
+          <input type="checkbox" data-setting="takeOutRepeats" />
+        </label>
+        <label class="setting">
+          <span><strong>Leave out um and uh</strong><span>Needs “Leave out repeats” to be on.</span></span>
+          <input type="checkbox" data-setting="takeOutFillers" />
+        </label>
+        <label class="setting">
+          <span><strong>Keep my dictations</strong><span>The words are kept on this PC so nothing has to be said twice. The sound never is.</span></span>
+          <input type="checkbox" data-setting="keepHistory" />
+        </label>
+        <label class="setting">
+          <span><strong>Start with Windows</strong><span>Waits by the clock until you press the shortcut.</span></span>
+          <input type="checkbox" data-setting="openAtLogin" />
+        </label>
+        <div class="setting">
+          <div>
+            <h2>Delete everything</h2>
+            <p>Removes every dictation and everything noticed in them.</p>
+          </div>
+          <button type="button" class="delete-all">Delete all</button>
+        </div>
+        <p class="fine">Recognition runs on this PC. Unhurried has no account and sends nothing over the internet.</p>
+        <p class="credit">Speech recognition uses NVIDIA's Parakeet models, licensed under CC BY 4.0 and converted to a smaller format by the sherpa-onnx project.</p>
+      </section>
+    </main>
+    <script type="module" src="home.js"></script>
+  </body>
+</html>

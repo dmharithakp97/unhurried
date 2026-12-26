@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
+    <title>Unhurried</title>
+    <link rel="stylesheet" href="pill.css" />
+  </head>
+  <body>
+    <div class="pill" data-state="opening">
+      <svg class="hold" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M7 33a17 17 0 0 1 34 0" pathLength="100" />
+        <circle cx="24" cy="31" r="4" />
+      </svg>
+      <div class="words" role="status">
+        <p class="title"></p>
+        <p class="hint"></p>
+      </div>
+      <button type="button">Done</button>
+    </div>
+    <script type="module" src="pill.js"></script>
+  </body>
+</html>
