@@ -1,0 +1,80 @@
+Building for debugging...
+[0/13] Write sources
+[2/13] Write swift-version-24593BA9C3E375BF.txt
+[4/17] Compiling SpeechCore Listening.swift
+[5/17] Compiling SpeechCore LikelyWords.swift
+[6/18] Compiling SpeechCore Dictation.swift
+[7/18] Emitting module SpeechCore
+[8/18] Compiling SpeechCore SinhalaLetters.swift
+[9/19] Wrapping AST for SpeechCore for debugging
+[11/21] Emitting module SpeechCoreTests
+[12/21] Compiling SpeechCoreTests SpeechTests.swift
+[13/22] /__w/unhurried/unhurried/ios/.build/x86_64-unknown-linux-gnu/debug/SpeechCorePackageDiscoveredTests.derived/all-discovered-tests.swift
+[14/22] Write sources
+[15/22] Wrapping AST for SpeechCoreTests for debugging
+[17/25] Compiling SpeechCorePackageDiscoveredTests all-discovered-tests.swift
+[18/25] Emitting module SpeechCorePackageDiscoveredTests
+[19/25] Compiling SpeechCorePackageDiscoveredTests SpeechCoreTests.swift
+[20/26] /__w/unhurried/unhurried/ios/.build/x86_64-unknown-linux-gnu/debug/SpeechCorePackageTests.derived/runner.swift
+[21/26] Write sources
+[22/26] Wrapping AST for SpeechCorePackageDiscoveredTests for debugging
+[24/28] Compiling SpeechCorePackageTests runner.swift
+[25/28] Emitting module SpeechCorePackageTests
+[26/29] Wrapping AST for SpeechCorePackageTests for debugging
+[27/29] Write Objects.LinkFileList
+[28/29] Linking SpeechCorePackageTests.xctest
+Build complete! (6.69s)
+Test Suite 'All tests' started at 2026-12-26 22:02:49.574
+Test Suite 'debug.xctest' started at 2026-12-26 22:02:49.575
+Test Suite 'debug.xctest' passed at 2026-12-26 22:02:49.575
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+Test Suite 'All tests' passed at 2026-12-26 22:02:49.575
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.2.4 (5ee435b15ad40ec)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Suite SinhalaTests started.
+◇ Suite DictationTests started.
+◇ Suite ListeningTests started.
+◇ Test longDictationIsCutAtItsWidestPause() started.
+◇ Test aWordIsWrittenInOneAlphabet() started.
+◇ Test silenceStaysSilence() started.
+◇ Test aTenSecondBlockIsShortened() started.
+◇ Test nothingSaidGivesNoWords() started.
+◇ Test bothLanguagesInOneBreathGoToTheRightModel() started.
+◇ Test aLongSilenceEndsNothingAndLosesNothing() started.
+◇ Test oneWordThenAMinuteOfSilence() started.
+◇ Test onlyWordsOfTheListAreKnown() started.
+◇ Test findsTheVoiceOnBothSidesOfABlock() started.
+◇ Test theRealWordModelGivesTheSameChances() started.
+◇ Test minutesOfSpeechComeThroughWhole() started.
+◇ Test sinhalaIsAskedWhenEnglishIsUnsure() started.
+◇ Test lettersThatBelongTogetherAreJoined() started.
+◇ Test wordsHaveTheNumbersKenLMGivesThem() started.
+◇ Test englishIsKeptIfItWasEnglishAfterAll() started.
+◇ Test theLikelierWordWins() started.
+◇ Test aGapMakesADoubleLetter() started.
+◇ Test aShortPauseAfterLongSpeechFromAMicrophoneThatStartsWithNothing() started.
+✔ Test longDictationIsCutAtItsWidestPause() passed after 0.015 seconds.
+✔ Test aWordIsWrittenInOneAlphabet() passed after 0.015 seconds.
+✔ Test silenceStaysSilence() passed after 0.015 seconds.
+✔ Test onlyWordsOfTheListAreKnown() passed after 0.017 seconds.
+✔ Test findsTheVoiceOnBothSidesOfABlock() passed after 0.017 seconds.
+✔ Test theRealWordModelGivesTheSameChances() passed after 0.017 seconds.
+✔ Test aTenSecondBlockIsShortened() passed after 0.018 seconds.
+✔ Test lettersThatBelongTogetherAreJoined() passed after 0.017 seconds.
+✔ Test wordsHaveTheNumbersKenLMGivesThem() passed after 0.018 seconds.
+✔ Test theLikelierWordWins() passed after 0.017 seconds.
+✔ Test aGapMakesADoubleLetter() passed after 0.017 seconds.
+✔ Suite SinhalaTests passed after 0.018 seconds.
+✔ Test nothingSaidGivesNoWords() passed after 0.019 seconds.
+✔ Test englishIsKeptIfItWasEnglishAfterAll() passed after 0.021 seconds.
+✔ Test aShortPauseAfterLongSpeechFromAMicrophoneThatStartsWithNothing() passed after 0.024 seconds.
+✔ Test sinhalaIsAskedWhenEnglishIsUnsure() passed after 0.028 seconds.
+✔ Test oneWordThenAMinuteOfSilence() passed after 0.047 seconds.
+✔ Suite ListeningTests passed after 0.048 seconds.
+✔ Test bothLanguagesInOneBreathGoToTheRightModel() passed after 0.059 seconds.
+✔ Test minutesOfSpeechComeThroughWhole() passed after 0.194 seconds.
+✔ Test aLongSilenceEndsNothingAndLosesNothing() passed after 0.917 seconds.
+✔ Suite DictationTests passed after 0.917 seconds.
+✔ Test run with 19 tests in 3 suites passed after 0.917 seconds.
