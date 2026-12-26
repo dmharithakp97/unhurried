@@ -4,6 +4,7 @@ import XCTest
 /// It has no voice, so it dictates the recordings that recordings.mjs made.
 final class WalkThroughTests: XCTestCase {
     private static let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["REPORT"] ?? NSTemporaryDirectory())
+    private static var isKeyboardOn = false
     private let app = XCUIApplication(bundleIdentifier: "com.unhurried.phone")
     private let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
     private let phoneSettings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
@@ -51,12 +52,12 @@ final class WalkThroughTests: XCTestCase {
         app.buttons["Open Settings"].tap()
         sleep(4)
         picture("12-phone-settings")
-        tap(["Keyboards"], in: phoneSettings)
+        XCTAssertTrue(tap(["Keyboards"], in: phoneSettings), "the app's own Settings page has no Keyboards")
         sleep(2)
         picture("13-keyboards")
-        turnOn("Unhurried")
+        XCTAssertTrue(turnOn("Unhurried"), "there is no switch for the keyboard")
         sleep(2)
-        turnOn("Allow Full Access")
+        XCTAssertTrue(turnOn("Allow Full Access"), "there is no switch for Full Access")
         sleep(2)
         picture("14-asked")
         for place in [phoneSettings, springboard] where place.alerts.firstMatch.exists {
@@ -65,9 +66,12 @@ final class WalkThroughTests: XCTestCase {
         }
         sleep(2)
         picture("15-on")
+        Self.isKeyboardOn = phoneSettings.switches["Allow Full Access"].firstMatch.value as? String == "1"
+        XCTAssertTrue(Self.isKeyboardOn, "Full Access isn't on")
     }
 
     func test3KeyboardInTheApp() throws {
+        try XCTSkipUnless(Self.isKeyboardOn)
         launch(keyboardSound: "english.pcm")
         openKeyboardHelp()
         let field = app.textFields["Try it here"].exists ? app.textFields["Try it here"] : app.textViews.firstMatch
@@ -78,6 +82,7 @@ final class WalkThroughTests: XCTestCase {
     }
 
     func test4KeyboardInAnotherApp() throws {
+        try XCTSkipUnless(Self.isKeyboardOn)
         launch(keyboardSound: "mixed.pcm")
         sleep(5)
         let field = openSafari()
@@ -88,6 +93,7 @@ final class WalkThroughTests: XCTestCase {
     }
 
     func test5KeyboardWhenTheAppIsClosed() throws {
+        try XCTSkipUnless(Self.isKeyboardOn)
         launch(keyboardSound: "english.pcm")
         sleep(1)
         app.terminate()
@@ -107,6 +113,7 @@ final class WalkThroughTests: XCTestCase {
     }
 
     func test6TheKeyboardsOwnMicrophone() throws {
+        try XCTSkipUnless(Self.isKeyboardOn)
         launch()
         openKeyboardHelp()
         let field = app.textFields["Try it here"].exists ? app.textFields["Try it here"] : app.textViews.firstMatch
@@ -151,15 +158,28 @@ final class WalkThroughTests: XCTestCase {
         return safari.textFields.firstMatch
     }
 
-    /// Goes round the keyboards until ours is there.
+    /// Holds the globe key and chooses ours, or else goes round the keyboards until it is there.
     private func bringUpKeyboard(in host: XCUIApplication) -> Bool {
-        for _ in 0..<8 {
+        for round in 0..<8 {
             if part("keyboard-talk", in: host) != nil { return true }
-            for name in ["Continue", "Next keyboard"] { if let key = part(name, in: host), key.isHittable { key.tap(); break } }
+            if let globe = part("Next keyboard", in: host), globe.isHittable {
+                if round == 0 {
+                    globe.press(forDuration: 1.2)
+                    picture("keyboard-choice")
+                    for place in [host, springboard] {
+                        let ours = place.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Unhurried'")).firstMatch
+                        if ours.exists { ours.tap(); break }
+                    }
+                } else {
+                    globe.tap()
+                }
+            } else if let onward = part("Continue", in: host) {
+                onward.tap()
+            }
             sleep(1)
         }
         picture("keyboard-missing-\(Int(Date().timeIntervalSince1970))")
-        note(String(host.debugDescription.prefix(6000)))
+        list(host)
         return false
     }
 
@@ -192,24 +212,33 @@ final class WalkThroughTests: XCTestCase {
         return nil
     }
 
-    private func tap(_ names: [String], in place: XCUIApplication) {
+    @discardableResult
+    private func tap(_ names: [String], in place: XCUIApplication) -> Bool {
         for name in names {
             for kind in [place.buttons[name], place.cells[name], place.staticTexts[name]] where kind.firstMatch.waitForExistence(timeout: 2) {
-                return kind.firstMatch.tap()
+                kind.firstMatch.tap()
+                return true
             }
         }
-        note("\(names) isn't there: \(place.debugDescription.prefix(6000))")
-        XCTFail("\(names) isn't there")
+        list(place)
+        return false
     }
 
-    private func turnOn(_ name: String) {
+    private func turnOn(_ name: String) -> Bool {
         let toggle = phoneSettings.switches[name].firstMatch
         guard toggle.waitForExistence(timeout: 5) else {
-            note("no switch called \(name): \(phoneSettings.debugDescription.prefix(6000))")
-            return XCTFail("no switch called \(name)")
+            list(phoneSettings)
+            return false
         }
         // The middle of the row is only its name.
         if toggle.value as? String == "0" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        return true
+    }
+
+    /// What is on the screen, for finding out why something isn't.
+    private func list(_ place: XCUIApplication) {
+        let named = place.debugDescription.split(separator: "\n").filter { $0.contains("label: '") || $0.contains("identifier: '") }
+        note("on the screen:\n" + named.map { "   " + $0.trimmingCharacters(in: .whitespaces).replacing(/0x[0-9a-f]+, /, with: "").prefix(150) }.prefix(70).joined(separator: "\n"))
     }
 
     private func state(_ app: XCUIApplication) -> String {

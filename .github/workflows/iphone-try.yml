@@ -40,6 +40,10 @@ jobs:
           xcodebuild build-for-testing -project Unhurried.xcodeproj -scheme Unhurried -configuration Release -destination "id=$phone" ONLY_ACTIVE_ARCH=YES \
             -clonedSourcePackagesDirPath ~/packages -derivedDataPath build > full.log 2>&1 || failed=1
           grep -E "error: |BUILD (SUCCEEDED|FAILED)|Undefined symbol|^ld: " full.log | sed "s|$PWD/||g" | cut -c1-500 | sort -u | head -60 > ../report/build.log
+          # Says that the long part has begun.
+          cd ../report && git init -q -b report-try && git add build.log
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "${failed:+not }built $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" report-try
           test -z "$failed"
       - name: Try
         working-directory: ios
@@ -51,7 +55,7 @@ jobs:
           xcrun simctl privacy "$phone" grant microphone com.unhurried.phone
           xcodebuild test-without-building -project Unhurried.xcodeproj -scheme Unhurried -configuration Release -destination "id=$phone" -derivedDataPath build > test.log 2>&1 || true
           grep -E "Test Case .*(passed|failed)|error: |Executed|Restarting|crashed" test.log | sed "s|$PWD/||g" | cut -c1-600 > ../report/test.log || tail -40 test.log > ../report/test.log
-          xcrun simctl spawn "$phone" log show --last 20m --style compact --predicate 'process BEGINSWITH "Unhurried" AND messageType >= 16' 2>/dev/null | cut -c1-300 | tail -120 > ../report/errors.log
+          xcrun simctl spawn "$phone" log show --last 20m --style compact --predicate 'process BEGINSWITH "Unhurried" AND messageType >= 16 AND subsystem != "com.apple.dt.xctest"' 2>/dev/null | cut -c1-300 | tail -120 > ../report/errors.log
       - name: Report
         if: always()
         run: |
@@ -60,6 +64,6 @@ jobs:
           for picture in *.png; do sips -Z 1100 -s format jpeg "$picture" --out "${picture%.png}.jpg" > /dev/null 2>&1; done || true
           rm -f *.png *.pcm *.wav *.flac
           mv notes.txt notes.log 2>/dev/null || true
-          git init -q -b report-try && git add -A
+          rm -rf .git && git init -q -b report-try && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q --allow-empty -m "${{ job.status }} $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" report-try

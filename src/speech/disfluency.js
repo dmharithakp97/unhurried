@@ -56,8 +56,9 @@ function joinedRepeat(core) {
   return { kept: last, whole: pieces.every((p) => p === last.toLowerCase()) };
 }
 
+/** Sinhala comes without full stops, so a capital after it starts an English sentence: "ලැයිස්තුවට Well, I don't". */
 function startsSentence(live, at) {
-  return at === 0 || endsSentence(live[at - 1]);
+  return at === 0 || endsSentence(live[at - 1]) || (isUpper(live[at].core) && SINHALA.test(live[at - 1].key));
 }
 
 /** "st- stop", "co covert", "b ball", "n known", "buh ball": a piece of the word that follows it. */

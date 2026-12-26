@@ -22,3 +22,4 @@ Changes: none to the files. Unhurried reads them with its own code, which follow
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Apache 2.0, in `licences/apache-2.0.txt` |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT, in `licences/onnxruntime.txt` |
 | [Koffi](https://github.com/Koromix/koffi) | MIT, in `licences/koffi.txt` |
+| [ios-keyboard-dictation](https://github.com/stephancill/ios-keyboard-dictation), which the iPhone keyboard's recorder follows | MIT, in `licences/ios-keyboard-dictation.txt` |

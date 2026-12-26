@@ -88,7 +88,7 @@ private struct LatestView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if center.settings.showMarks, let said = entry.said, said.hasMarks { MarkedText(said: said).padding(.top, 6) }
             }
-            .frame(maxHeight: 180)
+            .frame(maxHeight: 300)
             .fixedSize(horizontal: false, vertical: true)
             HStack {
                 CopyButton(text: entry.text)

@@ -71,7 +71,7 @@ final class Center {
         }
         Task { [weak self] in
             for await note in NotificationCenter.default.notifications(named: AVAudioSession.interruptionNotification) {
-                await self?.interrupted(note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+                self?.interrupted(note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
             }
         }
     }
@@ -83,6 +83,9 @@ final class Center {
         while phase == .writing { try? await Task.sleep(for: .milliseconds(50)) }
         if forKeyboard { isForKeyboard = true }
         guard phase == .idle else { return }
+        // If iOS had paused the app, the keyboard's signal can come after its recording is already written down.
+        let recorded = source == .keyboard ? KeyboardSound() : nil
+        guard source == .microphone || recorded != nil else { return }
         isForKeyboard = forKeyboard
         problem = nil
         note.message = nil
@@ -103,9 +106,7 @@ final class Center {
                 }
                 silence.stop()
                 try microphone.open()
-            case .keyboard:
-                keyboardSound = KeyboardSound()
-                if keyboardSound == nil { throw SpeechProblem("The keyboard's recording isn't there.") }
+            case .keyboard: keyboardSound = recorded
             }
         } catch {
             fail(error.localizedDescription)

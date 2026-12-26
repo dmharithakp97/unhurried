@@ -91,6 +91,7 @@ test.describe("Sinhala, and Sinhala mixed with English", () => {
   becomes("මම මම ගෙදර යනවා.", "මම ගෙදර යනවා.");
   becomes("මට මට ඒ meeting meeting එකට යන්න ඕන.", "මට ඒ meeting එකට යන්න ඕන.");
   becomes("හෙට හෙට හෙට එනවා.", "හෙට එනවා.");
+  becomes("හෙට එනවා Well, well, well, I don't know.", "හෙට එනවා Well, I don't know.");
   becomes("මම um p p project එක ඉවර කළා.", "මම project එක ඉවර කළා.");
   stays("ටික ටික ඉගෙන ගන්නවා.");
   stays("මේ මේක මගේ පොත.");

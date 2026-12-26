@@ -45,6 +45,26 @@ This writes `dist/Unhurried-Setup-<version>.exe`, with the models inside. It ins
 
 English is always tried first. Its model writes something for any language, but is much less sure of itself when it isn't English, so the parts it was unsure of are given to the Sinhala model.
 
+## On an iPhone
+
+The `ios` folder has the same app for iPhones with iOS 26 or newer: English, Sinhala and both mixed, with repeats left out, and nothing sent anywhere. It has a keyboard that writes down what you say in any app.
+
+| Part | Where |
+| --- | --- |
+| Following a dictation from the first sound to the text, and staying awake for the keyboard | `ios/App/Center.swift` |
+| Recognition: Parakeet through sherpa-onnx, and sinhala-stt through ONNX Runtime | `ios/App/Speech/Recognisers.swift`, `ios/App/Speech/OrtBridge.c` |
+| Choosing the language, silences, and the Sinhala words (the Windows rules in Swift) | `ios/App/Speech` |
+| Clean-up and marks: the Windows code itself, run by JavaScriptCore | `src/phone.js`, `ios/App/Speech/Core.swift` |
+| Downloading the models, 1.26 GB, once | `ios/App/SpeechModels.swift` |
+| The keyboard | `ios/Keyboard` |
+| What the app and the keyboard tell each other | `ios/Shared/Channel.swift` |
+
+iOS doesn't give keyboards the microphone, or enough memory for the models. So the keyboard records through a web view, which may use the microphone, and the app turns the sound into words. For that the app stays awake behind the others, playing silence. If iOS has closed it, the recording waits, and the keyboard opens the app to have it written down.
+
+GitHub builds it on a Mac: a push to the `iphone` branch puts `Unhurried.ipa` in the `report-app` branch. A push to `iphone-try` uses the app in the simulator like a person would, and leaves notes and pictures in `report-try`. The speech rules are also tested on Linux, with `swift test --package-path ios`.
+
+The file isn't signed. [Sideloadly](https://sideloadly.io) signs it with your own Apple ID and installs it from Windows. With a free Apple ID that lasts seven days at a time.
+
 ## How well it does
 
 **Sinhala.** On 40 sentences read aloud (OpenSLR 52, CC BY-SA 4.0) it got 3.9% of the letters wrong and 25.6% of the words, many of them spelling differences. The model may have been taught with some of them. On its own author's harder tests it gets 4.3% of letters wrong in bank calls, 8.6% in mixed Sinhala and English, and 11.4% in noisy YouTube clips. A second of speech takes about half a second to write on a quiet Core i5-10310U laptop, and about a second on a busy one. With both languages on, the app uses about 2 GB of memory.
