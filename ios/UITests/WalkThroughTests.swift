@@ -249,7 +249,7 @@ final class WalkThroughTests: XCTestCase {
     /// What is on the screen, for finding out why something isn't.
     private func list(_ place: XCUIApplication) {
         let named = place.debugDescription.split(separator: "\n").filter { $0.contains("label: '") || $0.contains("identifier: '") }
-        note("on the screen:\n" + named.map { "   " + $0.trimmingCharacters(in: .whitespaces).replacing(/0x[0-9a-f]+, /, with: "").prefix(150) }.prefix(70).joined(separator: "\n"))
+        note("on the screen:\n" + named.map { "   " + $0.trimmingCharacters(in: .whitespaces).replacing(#/0x[0-9a-f]+, /#, with: "").prefix(150) }.prefix(70).joined(separator: "\n"))
     }
 
     private func state(_ app: XCUIApplication) -> String {
