@@ -1,7 +1,7 @@
 name: iPhone, tried out
 
-# Uses the app in the iOS Simulator the way a person would, and pushes notes and pictures to report-try. It takes more than
-# ten Mac minutes, so it only runs when somebody pushes to iphone-try.
+# Uses the app in the iOS Simulator the way a person would, and pushes notes and pictures to report-try-<the kind of Mac>. It
+# takes long, so it only runs when somebody pushes to iphone-try. It runs on both kinds of Mac, because one is often busy.
 on:
   push:
     branches: [iphone-try]
@@ -11,7 +11,11 @@ permissions:
 
 jobs:
   try:
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -39,20 +43,17 @@ jobs:
           grep -E "error: |BUILD (SUCCEEDED|FAILED)|Undefined symbol|^ld: " full.log | sed "s|$PWD/||g" | cut -c1-500 | sort -u | head -60 > ../report/build.log
           { xcrun simctl list runtimes | grep iOS; ls /Applications | grep Xcode; } >> ../report/build.log
           # Says that the long part has begun.
-          cd ../report && git init -q -b report-try && git add build.log
+          cd ../report && git init -q -b "report-try-${{ matrix.mac }}" && git add build.log
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "${failed:+not }built $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" report-try
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" "report-try-${{ matrix.mac }}"
           test -z "$failed"
       - name: Try
         working-directory: ios
         env:
           TEST_RUNNER_REPORT: ${{ github.workspace }}/report
         run: |
-          xcrun simctl bootstatus "$phone" -b > /dev/null
-          xcrun simctl install "$phone" build/Build/Products/Release-iphonesimulator/Unhurried.app
-          xcrun simctl privacy "$phone" grant microphone com.unhurried.phone
-          # The test tool waits for everything to stand still before it taps, and the mark moves for as long as somebody talks.
-          xcrun simctl spawn "$phone" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+          say() { echo "$(date +%H:%M:%S) $*" >> ../report/notes.txt; }
+          within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           # Shows how far it is while it goes on.
           (
             set +e
@@ -60,10 +61,23 @@ jobs:
               cp ../report/notes.txt ../report/notes.log 2>/dev/null
               cd ../report && git add build.log notes.log 2>/dev/null
               git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "trying $GITHUB_SHA" 2>/dev/null
-              git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" report-try 2>/dev/null
+              git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" "report-try-${{ matrix.mac }}" 2>/dev/null
               cd "$OLDPWD"
             done
           ) &
+          # A simulator sometimes hangs while it starts, and a second try then works.
+          within 400 xcrun simctl bootstatus "$phone" -b > /dev/null || {
+            say "the simulator didn't start, so it is started again"
+            xcrun simctl shutdown "$phone" || true
+            xcrun simctl boot "$phone"
+            within 400 xcrun simctl bootstatus "$phone" -b > /dev/null
+          }
+          say "the simulator has started"
+          xcrun simctl install "$phone" build/Build/Products/Release-iphonesimulator/Unhurried.app
+          xcrun simctl privacy "$phone" grant microphone com.unhurried.phone
+          # The test tool waits for everything to stand still before it taps, and the mark moves for as long as somebody talks.
+          xcrun simctl spawn "$phone" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+          say "the app is installed"
           xcodebuild test-without-building -project Unhurried.xcodeproj -scheme Unhurried -configuration Release -destination "id=$phone" -derivedDataPath build > test.log 2>&1 || true
           kill %1 2>/dev/null || true
           # The same dictation once more with the mark in motion, without the test tool.
@@ -88,6 +102,6 @@ jobs:
           for picture in *.png; do sips -Z 1100 -s format jpeg "$picture" --out "${picture%.png}.jpg" > /dev/null 2>&1; done || true
           rm -f *.png *.pcm *.wav *.flac
           mv notes.txt notes.log 2>/dev/null || true
-          rm -rf .git && git init -q -b report-try && git add -A
+          rm -rf .git && git init -q -b "report-try-${{ matrix.mac }}" && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q --allow-empty -m "${{ job.status }} $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" report-try
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" "report-try-${{ matrix.mac }}"
