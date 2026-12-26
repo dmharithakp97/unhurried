@@ -21,18 +21,19 @@ final class WalkThroughTests: XCTestCase {
             sleep(5)
             picture("02-downloading")
             let from = Date()
-            XCTAssertTrue(app.buttons["mark"].waitForExistence(timeout: 900), "the models didn't arrive")
+            XCTAssertTrue(app.buttons["app-talk"].waitForExistence(timeout: 900), "the models didn't arrive")
             note("the models arrived \(since(from)) after the fifth second")
         }
         picture("03-talk")
-        app.buttons["mark"].tap()
+        app.buttons["app-talk"].tap()
         XCTAssertTrue(app.staticTexts["Listening"].waitForExistence(timeout: 10), "it isn't listening")
         sleep(3)
         picture("04-listening")
         sleep(UInt32(seconds("mixed.pcm")) - 1)
         picture("05-waiting")
         let done = Date()
-        app.buttons["mark"].tap()
+        app.buttons["app-done"].tap()
+        for moment in 1...3 { picture("05-writing-\(moment)") }
         XCTAssertTrue(app.staticTexts["latest"].waitForExistence(timeout: 120), "no text came")
         note("in the app, \(since(done)) after Done: \(app.staticTexts["latest"].firstMatch.label)")
         picture("06-text")
@@ -43,6 +44,11 @@ final class WalkThroughTests: XCTestCase {
             sleep(2)
             picture(name)
         }
+        XCUIDevice.shared.appearance = .dark
+        app.tabBars.buttons["Talk"].tap()
+        sleep(2)
+        picture("10-talk-dark")
+        XCUIDevice.shared.appearance = .light
     }
 
     func test2TurningTheKeyboardOn() throws {
@@ -78,6 +84,11 @@ final class WalkThroughTests: XCTestCase {
         field.tap()
         XCTAssertTrue(bringUpKeyboard(in: app), "the keyboard didn't come up")
         picture("16-keyboard")
+        XCUIDevice.shared.appearance = .dark
+        sleep(1)
+        picture("16-keyboard-dark")
+        XCUIDevice.shared.appearance = .light
+        sleep(1)
         dictate(into: field, in: app, picture: "17-keyboard")
     }
 

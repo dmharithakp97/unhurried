@@ -6,18 +6,14 @@ struct TalkView: View {
     @State private var isShowingKeyboardHelp = false
 
     private var isListening: Bool { center.phase == .listening }
+    private var isBusy: Bool { center.phase == .opening || center.phase == .writing }
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 24)
-            Button(action: tap) {
-                FermataMark(width: 220, isListening: isListening, isWaiting: center.isWaiting, voice: center.voice).contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .disabled(center.phase == .writing || center.phase == .opening)
-            .accessibilityLabel(isListening ? "Done" : "Talk")
-            .accessibilityIdentifier("mark")
-            .sensoryFeedback(.impact, trigger: isListening)
+            Spacer(minLength: 16)
+            FermataMark(width: 220, mood: mood, voice: center.voice)
+                .contentShape(.rect)
+                .onTapGesture { if !isBusy { tap() } }
             Text(title)
                 .font(.system(.title, design: .serif))
                 .contentTransition(.opacity)
@@ -28,17 +24,36 @@ struct TalkView: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, 6)
                 .padding(.horizontal, 32)
-            controls.padding(.top, 24)
-            Spacer(minLength: 24)
-            if let latest = center.latest, center.phase == .idle { LatestView(entry: latest) }
+            if center.phase == .idle, !Channel.shared.hasKeyboard {
+                Button("Use it in other apps") { isShowingKeyboardHelp = true }.buttonStyle(PillStyle(height: 40, isMain: false)).padding(.top, 20)
+            }
+            Spacer(minLength: 16)
+            if let latest = center.latest, center.phase == .idle {
+                LatestView(entry: latest).transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            TalkButtons(name: "app", isTalking: isListening, talk: { tap() }, done: { tap() }, drop: { Task { await center.finish(cancelled: true) } })
+                .disabled(isBusy)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 14)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.15), value: center.phase)
+        .sensoryFeedback(.success, trigger: center.latest?.id)
         .sheet(isPresented: $isShowingKeyboardHelp) { NavigationStack { KeyboardHelp() } }
+    }
+
+    private var mood: FermataMark.Mood {
+        switch center.phase {
+        case .idle: .resting
+        case .opening: .listening
+        case .listening: center.isWaiting ? .waiting : .listening
+        case .writing: .writing
+        }
     }
 
     private var title: String {
         switch center.phase {
-        case .idle: "Talk"
+        case .idle: "Take as long as you need."
         case .opening: "One moment"
         case .listening: center.isWaiting ? "Take your time" : "Listening"
         case .writing: "Writing it down"
@@ -49,22 +64,10 @@ struct TalkView: View {
         if let problem = center.problem { return problem }
         switch center.phase {
         case .idle where center.isForKeyboard && center.latest != nil: return "Swipe back, and the keyboard types it."
-        case .idle: return "Tap, and take as long as you need."
+        case .idle: return "Tap Talk, in English, Sinhala or both."
         case .listening where center.isForKeyboard: return "Swipe back to your app. It keeps listening."
-        case .listening: return "Tap again when you've finished."
+        case .listening: return "It only stops when you tap Done."
         default: return " "
-        }
-    }
-
-    @ViewBuilder private var controls: some View {
-        if isListening {
-            HStack(spacing: 12) {
-                Button("Don't type it") { Task { await center.finish(cancelled: true) } }.buttonStyle(.bordered)
-                Button("Done") { Task { await center.finish() } }.buttonStyle(.borderedProminent)
-            }
-            .controlSize(.large)
-        } else if center.phase == .idle, !Channel.shared.hasKeyboard {
-            Button("Use it in other apps") { isShowingKeyboardHelp = true }.buttonStyle(.bordered)
         }
     }
 
@@ -94,11 +97,12 @@ private struct LatestView: View {
                 CopyButton(text: entry.text)
                 ShareLink(item: entry.text).labelStyle(.titleAndIcon)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(PillStyle(height: 40, isMain: false))
         }
         .padding(18)
         .background(.background.secondary, in: .rect(cornerRadius: 22))
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 14)
     }
 }
 

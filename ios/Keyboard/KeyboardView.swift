@@ -2,13 +2,27 @@ import SwiftUI
 
 private let keyColour = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.2) : .white })
 
+/// The mark says what is going on, and everything keeps its place while it does.
 struct KeyboardView: View {
     let model: KeyboardModel
     let globe: () -> UIView
 
     var body: some View {
         VStack(spacing: 10) {
-            main.frame(maxWidth: .infinity, maxHeight: .infinity)
+            HStack(spacing: 14) {
+                FermataMark(width: 84, mood: mood, voice: model.voice)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(.title3, design: .serif)).contentTransition(.opacity)
+                    if let note { Text(note).font(.footnote).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6)
+            .frame(maxHeight: .infinity)
+            .animation(.easeInOut(duration: 0.3), value: title)
+            TalkButtons(name: "keyboard", isTalking: model.phase == .listening, height: 54,
+                        talk: { model.talk() }, done: { model.finish() }, drop: { model.cancel() })
+                .disabled(!model.hasFullAccess || model.phase == .opening || model.phase == .writing)
             HStack(spacing: 6) {
                 if model.needsGlobe { Wrapped(make: globe).frame(width: 48, height: 46).background(keyColour, in: .rect(cornerRadius: 9)) }
                 Key(label: "Space") { model.press(" ") } face: { Text("space") }
@@ -19,48 +33,30 @@ struct KeyboardView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 10)
         .tint(.pencil)
-        .sensoryFeedback(.impact, trigger: model.phase == .listening)
     }
 
-    @ViewBuilder private var main: some View {
+    private var mood: FermataMark.Mood {
         switch model.phase {
-        case .idle: idle
-        case .opening: Text("One moment").font(.system(.title2, design: .serif))
-        case .listening: listening
-        case .writing: Text("Writing it down").font(.system(.title2, design: .serif))
+        case .idle: .resting
+        case .opening: .listening
+        case .listening: model.isWaiting ? .waiting : .listening
+        case .writing: .writing
         }
     }
 
-    private var idle: some View {
-        VStack(spacing: 10) {
-            Button { model.talk() } label: {
-                Label("Talk", systemImage: "mic.fill").font(.title2.weight(.semibold)).frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!model.hasFullAccess)
-            .accessibilityIdentifier("keyboard-talk")
-            Text(note).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+    private var title: String {
+        guard model.hasFullAccess else { return "Allow Full Access" }
+        return switch model.phase {
+        case .idle: "Take as long as you need."
+        case .opening: "One moment"
+        case .listening: model.isWaiting ? "Take your time" : "Listening"
+        case .writing: "Writing it down"
         }
     }
 
-    private var note: String {
-        guard model.hasFullAccess else { return "Allow Full Access for this keyboard, in Settings under Apps, Unhurried, Keyboards. It can't record without it." }
-        return model.problem ?? "Take as long as you need."
-    }
-
-    private var listening: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 14) {
-                FermataMark(width: 76, isListening: true, isWaiting: model.isWaiting, voice: model.voice)
-                Text(model.isWaiting ? "Take your time" : "Listening").font(.system(.title2, design: .serif)).contentTransition(.opacity)
-            }
-            .frame(maxHeight: .infinity)
-            HStack(spacing: 10) {
-                Button("Don't type it") { model.cancel() }.buttonStyle(.bordered)
-                Button { model.finish() } label: { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).accessibilityIdentifier("keyboard-done")
-            }
-            .controlSize(.large)
-        }
+    private var note: String? {
+        guard model.hasFullAccess else { return "In Settings, under Apps, Unhurried, Keyboards. It can't record without it." }
+        return model.phase == .idle ? model.problem : nil
     }
 }
 
