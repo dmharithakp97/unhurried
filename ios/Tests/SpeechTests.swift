@@ -5,9 +5,15 @@ import Testing
 // The same cases as the Windows app's tests, so both apps treat speech alike.
 
 private func sound(_ parts: (seconds: Double, level: Float)...) -> [Float] {
-    parts.flatMap { part in
-        (0..<Int(part.seconds * Double(sampleRate))).map { sin(Float($0) * 0.06) * part.level + sin(Float($0) * 12.9898) * 0.0005 }
+    var samples: [Float] = []
+    for part in parts {
+        for i in 0..<Int(part.seconds * Double(sampleRate)) {
+            let voice: Float = sin(Float(i) * 0.06) * part.level
+            let room: Float = sin(Float(i) * 12.9898) * 0.0005
+            samples.append(voice + room)
+        }
     }
+    return samples
 }
 
 private func isNear(_ a: Double, _ b: Double, by: Double = 0.05) -> Bool { abs(a - b) <= by }
@@ -188,8 +194,8 @@ private actor PretendSinhala: Recogniser {
         func total(_ sentence: String) -> Float {
             var state = likely.start
             var sum: Float = 0
-            for word in sentence.split(separator: " ") + ["</s>"] {
-                let next = likely.after(state, String(word))
+            for word in sentence.split(separator: " ").map(String.init) + ["</s>"] {
+                let next = likely.after(state, word)
                 sum += next.chance
                 state = next.state
             }
